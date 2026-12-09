@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BankFeeds.Core/BankFeeds.Core.csproj" />
+    <Project Path="src/BankFeeds.Data/BankFeeds.Data.csproj" />
+    <Project Path="src/BankFeeds.Import/BankFeeds.Import.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BankFeeds.Core.Tests/BankFeeds.Core.Tests.csproj" />
+    <Project Path="tests/BankFeeds.Data.Tests/BankFeeds.Data.Tests.csproj" />
+  </Folder>
+</Solution>
