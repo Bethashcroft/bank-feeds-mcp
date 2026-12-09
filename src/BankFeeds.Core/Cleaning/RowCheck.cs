@@ -5,8 +5,8 @@ namespace BankFeeds.Core.Cleaning;
 
 public sealed partial class RowCheck
 {
-    const decimal TooLarge = 10_000_000_000_000_000m;
     const int LongestText = 500;
+    const string UtcPattern = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     readonly List<string> problems = [];
 
@@ -19,15 +19,10 @@ public sealed partial class RowCheck
             ? date
             : Fail<DateOnly>($"{column} \"{text}\" is not a real date in the form {pattern}.");
 
-    public decimal Amount(string column, string text)
-    {
-        var shape = NumberShape().Match(text);
-        if (!shape.Success || !decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
-            return Fail<decimal>($"{column} \"{text}\" is not a number.");
-        if (shape.Groups["decimals"].Value.TrimEnd('0').Length > 2)
-            return Fail<decimal>($"{column} \"{text}\" has a fraction of a penny.");
-        return Math.Abs(amount) < TooLarge ? amount : Fail<decimal>($"{column} \"{text}\" is too large.");
-    }
+    public DateTimeOffset? UtcTime(string column, string text) =>
+        DateTimeOffset.TryParseExact(text, UtcPattern, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
+            ? time
+            : Fail<DateTimeOffset?>($"{column} \"{text}\" is not a UTC time in the form yyyy-MM-ddTHH:mm:ssZ.");
 
     public string Text(string column, string text)
     {
@@ -38,8 +33,11 @@ public sealed partial class RowCheck
         return text.Contains('\0') ? Fail<string>($"{column} contains a NUL character.") : text;
     }
 
-    [GeneratedRegex(@"^\s*[-+]?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)(\.(?<decimals>[0-9]+))?\s*$")]
-    private static partial Regex NumberShape();
+    public string CurrencyCode(string column, string text) =>
+        CurrencyShape().IsMatch(text) ? text : Fail<string>($"{column} \"{text}\" is not a three-letter currency code.");
+
+    [GeneratedRegex(@"^[A-Z]{3}\z")]
+    private static partial Regex CurrencyShape();
 
     T Fail<T>(string problem)
     {

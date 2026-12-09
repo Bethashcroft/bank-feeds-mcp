@@ -12,10 +12,11 @@ public class StatementReaderTests
         var statement = StatementReader.Read(StatementFile.FromBytes("2026-04.csv", windows1252));
 
         Assert.Equal("The file is not UTF-8 text.", statement.Rejection);
+        Assert.Null(statement.Format);
     }
 
     [Fact]
-    public void Reads_a_utf8_file_as_a_larkspur_statement()
+    public void Reads_a_utf8_file_as_a_bank_statement()
     {
         var statement = StatementReader.Read(StatementFile.FromBytes("2026-04.csv", """
             Date,Description,Amount,Balance

@@ -14,8 +14,9 @@ public class LarkspurTests
     [Fact]
     public void Reads_each_row_as_a_transaction_with_the_day_first()
     {
-        var statement = Larkspur.Read(Statement);
+        var statement = CsvStatement.Read(Statement);
 
+        Assert.Equal("larkspur-v1", statement.Format?.Name);
         Assert.Equal(
             [
                 new BankTransaction(2, new DateOnly(2026, 4, 3), -4.20m, "GBP", "CARD PAYMENT TO BEAN THERE COFFEE"),
@@ -31,7 +32,7 @@ public class LarkspurTests
         CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         try
         {
-            var amounts = Larkspur.Read(Statement).Transactions.Select(row => row.Amount);
+            var amounts = CsvStatement.Read(Statement).Transactions.Select(row => row.Amount);
 
             Assert.Equal([-4.20m, 3800.00m], amounts);
         }
@@ -44,7 +45,7 @@ public class LarkspurTests
     [Fact]
     public void Quarantines_each_bad_row_with_a_reason_and_keeps_the_good_ones()
     {
-        var statement = Larkspur.Read("""
+        var statement = CsvStatement.Read("""
             Date,Description,Amount,Balance
             03/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80
             31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60
@@ -82,38 +83,37 @@ public class LarkspurTests
     [Fact]
     public void Quarantines_a_description_with_a_nul_character()
     {
-        var statement = Larkspur.Read("Date,Description,Amount,Balance\n03/04/2026,BEAN\0THERE,-4.20,1995.80\n");
+        var statement = CsvStatement.Read("Date,Description,Amount,Balance\n03/04/2026,BEAN\0THERE,-4.20,1995.80\n");
 
         Assert.Equal("Description contains a NUL character.", Assert.Single(statement.Quarantined).Reason);
     }
 
     [Fact]
-    public void Rejects_a_file_whose_header_is_not_larkspurs()
+    public void Reads_the_newer_format_with_the_year_first()
     {
-        var statement = Larkspur.Read("""
-            Posted,Payee,Money In,Money Out,Balance
-            05 Mar 2026,BEAN THERE COFFEE,,4.20,995.80
+        var statement = CsvStatement.Read("""
+            Transaction Date,Transaction Details,Amount (GBP),Balance (GBP)
+            2026-07-03,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80
+            2026-07-05,"FASTER PAYMENT FROM OAKFIELD CAFES, INV 1045",3800.00,5795.80
             """);
 
-        Assert.Equal("The header columns \"Posted\", \"Payee\", \"Money In\", \"Money Out\", \"Balance\" are not Larkspur's \"Date\", \"Description\", \"Amount\", \"Balance\".", statement.Rejection);
-        Assert.Empty(statement.Transactions);
-        Assert.Empty(statement.Quarantined);
+        Assert.Equal("larkspur-v2", statement.Format?.Name);
+        Assert.Equal(
+            [
+                new BankTransaction(2, new DateOnly(2026, 7, 3), -4.20m, "GBP", "CARD PAYMENT TO BEAN THERE COFFEE"),
+                new BankTransaction(3, new DateOnly(2026, 7, 5), 3800.00m, "GBP", "FASTER PAYMENT FROM OAKFIELD CAFES, INV 1045"),
+            ],
+            statement.Transactions);
     }
 
     [Fact]
-    public void Rejects_an_empty_file_as_having_no_header()
+    public void Quarantines_a_day_first_date_in_the_newer_format()
     {
-        Assert.Equal("The file has no header.", Larkspur.Read("").Rejection);
-    }
-
-    [Fact]
-    public void Rejects_a_header_with_broken_quotes_and_shows_its_real_columns()
-    {
-        var statement = Larkspur.Read("""
-            Date,"Description,Amount,Balance
-            03/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80
+        var statement = CsvStatement.Read("""
+            Transaction Date,Transaction Details,Amount (GBP),Balance (GBP)
+            03/07/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80
             """);
 
-        Assert.Equal("The header columns \"Date\", \"Description,Amount,Balance\" are not Larkspur's \"Date\", \"Description\", \"Amount\", \"Balance\".", statement.Rejection);
+        Assert.Equal("Transaction Date \"03/07/2026\" is not a real date in the form yyyy-MM-dd.", Assert.Single(statement.Quarantined).Reason);
     }
 }

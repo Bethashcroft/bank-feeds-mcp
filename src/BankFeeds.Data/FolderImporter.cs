@@ -1,3 +1,4 @@
+using BankFeeds.Core.Accounts;
 using BankFeeds.Core.Statements;
 using Npgsql;
 
@@ -14,11 +15,26 @@ public static class FolderImporter
 
     public static async Task<IReadOnlyList<ImportRecord>> Import(NpgsqlDataSource db, string folder)
     {
+        var accountFolders = AccountFolders(folder);
+        await AccountStore.AddOrCheckAll(db, accountFolders.Select(pair => pair.Account));
         var records = new List<ImportRecord>();
-        foreach (var accountFolder in Sorted(Directory.GetDirectories(folder)))
+        foreach (var (accountFolder, account) in accountFolders)
             foreach (var path in Sorted(Directory.GetFiles(accountFolder, "*.csv", EveryCsvFile)))
-                records.Add(await StatementImporter.Import(db, Path.GetFileName(accountFolder), StatementFile.Load(path)));
+                records.Add(await StatementImporter.Import(db, account, StatementFile.Load(path)));
         return records;
+    }
+
+    static List<(string Folder, Account Account)> AccountFolders(string folder)
+    {
+        var accounts = AccountsFile.Load(folder);
+        return [.. Sorted(Directory.GetDirectories(folder)).Select(path => (path, AccountFor(path, accounts)))];
+    }
+
+    static Account AccountFor(string folder, IReadOnlyList<Account> accounts)
+    {
+        var id = Path.GetFileName(folder);
+        return accounts.FirstOrDefault(account => account.Id == id)
+            ?? throw new SetupException($"The folder {id} has no line in accounts.csv.");
     }
 
     static IEnumerable<string> Sorted(string[] paths) => paths.Order(StringComparer.Ordinal);

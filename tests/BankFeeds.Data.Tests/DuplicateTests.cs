@@ -53,6 +53,47 @@ public class DuplicateTests(PostgresServer server)
             (await TransactionStore.ForAccount(db, "larkspur-current")).Select(row => row.Description));
     }
 
+    [Fact]
+    public async Task Loads_only_the_new_rows_when_the_bank_changes_its_format_partway_through_an_overlap()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.Add("larkspur-current", "2026-06.csv", Encoding.UTF8.GetBytes(
+            Header + "29/06/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,995.80\n30/06/2026,DIRECT DEBIT MILLSTONE FLOUR,-612.40,383.40\n"));
+        statements.Add("larkspur-current", "2026-07.csv", Encoding.UTF8.GetBytes(
+            "Transaction Date,Transaction Details,Amount (GBP),Balance (GBP)\n2026-06-30,DIRECT DEBIT MILLSTONE FLOUR,-612.40,383.40\n2026-07-03,FASTER PAYMENT FROM OAKFIELD CAFES,3800.00,4183.40\n"));
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal(
+            [
+                new ImportRecord("larkspur-current", "2026-06.csv", "larkspur-v1", "loaded", 2, 2, 0, 0, null),
+                new ImportRecord("larkspur-current", "2026-07.csv", "larkspur-v2", "loaded", 2, 1, 1, 0, null),
+            ],
+            await ImportLog.All(db));
+        Assert.Equal(
+            ["CARD PAYMENT TO BEAN THERE COFFEE", "DIRECT DEBIT MILLSTONE FLOUR", "FASTER PAYMENT FROM OAKFIELD CAFES"],
+            (await TransactionStore.ForAccount(db, "larkspur-current")).Select(row => row.Description));
+    }
+
+    [Fact]
+    public async Task Keeps_identical_sales_at_different_times_even_when_split_across_two_files()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        const string HarbourlineHeader = "timestamp,counterparty,reference,amount,currency,direction\n";
+        statements.Add("harbourline-takings", "2026-04-a.csv", Encoding.UTF8.GetBytes(HarbourlineHeader + "2026-04-03T09:00:00Z,CARD SALES,,4.20,GBP,in\n"));
+        statements.Add("harbourline-takings", "2026-04-b.csv", Encoding.UTF8.GetBytes(HarbourlineHeader + "2026-04-03T09:00:00Z,CARD SALES,,4.20,GBP,in\n2026-04-03T15:30:00Z,CARD SALES,,4.20,GBP,in\n"));
+        statements.Add("harbourline-takings", "2026-04-c.csv", Encoding.UTF8.GetBytes(HarbourlineHeader + "2026-04-03T16:45:00Z,CARD SALES,,4.20,GBP,in\n"));
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal(
+            [(1, 0), (1, 1), (1, 0)],
+            (await ImportLog.All(db)).Select(record => (record.RowsLoaded, record.RowsDuplicate)));
+        Assert.Equal(3, (await TransactionStore.ForAccount(db, "harbourline-takings")).Count);
+    }
+
     static ImportRecord Skipped(string fileName, string loadedAs) =>
         new("larkspur-current", fileName, "larkspur-v1", "skipped", 0, 0, 0, 0, $"The same file was already loaded as {loadedAs}.");
 }

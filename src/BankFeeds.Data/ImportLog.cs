@@ -37,7 +37,7 @@ public static class ImportLog
     public static Task<string?> LoadedAs(NpgsqlConnection connection, string accountId, string sha256) =>
         connection.QuerySingleOrDefaultAsync<string?>(LoadedAsSql, new { accountId, sha256 });
 
-    public static Task<long> Start(NpgsqlConnection connection, string accountId, StatementFile file, string format) =>
+    public static Task<long> Start(NpgsqlConnection connection, string accountId, StatementFile file, string? format) =>
         connection.ExecuteScalarAsync<long>(StartSql, new { accountId, file.Name, file.Sha256, format });
 
     public static Task Finish(NpgsqlConnection connection, long importId, ImportRecord record) =>

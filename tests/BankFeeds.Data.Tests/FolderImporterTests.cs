@@ -1,4 +1,5 @@
-﻿using BankFeeds.Core.Statements;
+using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Statements;
 
 namespace BankFeeds.Data.Tests;
 
@@ -18,6 +19,19 @@ public class FolderImporterTests(PostgresServer server)
                 new BankTransaction(4, new DateOnly(2026, 4, 5), 3800.00m, "GBP", "FASTER PAYMENT FROM OAKFIELD CAFES, INV 1042"),
             ],
             await TransactionStore.ForAccount(db, "larkspur-current"));
+        Assert.Equal(
+            [
+                new BankTransaction(2, new DateOnly(2026, 4, 1), 5000.00m, "GBP", "TRANSFER FROM LARKSPUR"),
+                new BankTransaction(3, new DateOnly(2026, 4, 2), -1612.40m, "GBP", "MILLSTONE FLOUR LTD"),
+            ],
+            await TransactionStore.ForAccount(db, "copperbeech-suppliers"));
+        Assert.Equal(
+            [
+                new BankTransaction(2, new DateOnly(2026, 3, 31), 412.50m, "GBP", "CARD SALES BATCH 0331A", DateTimeOffset.Parse("2026-03-31T09:15:00Z")),
+                new BankTransaction(3, new DateOnly(2026, 4, 1), 38.00m, "EUR", "CARD SALES BATCH 0331B", DateTimeOffset.Parse("2026-03-31T23:30:00Z")),
+                new BankTransaction(4, new DateOnly(2026, 4, 1), -2000.00m, "GBP", "TRANSFER TO LARKSPUR PAYOUT 0401", DateTimeOffset.Parse("2026-04-01T08:00:00Z")),
+            ],
+            await TransactionStore.ForAccount(db, "harbourline-takings"));
     }
 
     [Fact]
@@ -46,14 +60,18 @@ public class FolderImporterTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task Logs_each_file_it_imports()
+    public async Task Logs_each_file_it_imports_with_its_format()
     {
         await using var db = await server.NewDatabase();
 
         await FolderImporter.Import(db, FixturePaths.Statements);
 
         Assert.Equal(
-            [new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, 0, null)],
+            [
+                new ImportRecord("copperbeech-suppliers", "2026-04.csv", "copperbeech-v1", "loaded", 2, 2, 0, 0, null),
+                new ImportRecord("harbourline-takings", "2026-03.csv", "harbourline-v1", "loaded", 3, 3, 0, 0, null),
+                new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, 0, null),
+            ],
             await ImportLog.All(db));
     }
 
@@ -62,6 +80,7 @@ public class FolderImporterTests(PostgresServer server)
     {
         await using var db = await server.NewDatabase();
         using var statements = new TempStatements();
+        statements.Add("larkspur-current", "2026-02.csv", "Date,Details,Amount\n03/02/2026,COFFEE,-4.20\n"u8.ToArray());
         statements.Add("larkspur-current", "2026-03.csv", [.. "Date,Description,Amount,Balance\n03/03/2026,CAF"u8, 0xC9, .. ",-4.20,1995.80\n"u8]);
         statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
 
@@ -69,9 +88,69 @@ public class FolderImporterTests(PostgresServer server)
 
         Assert.Equal(
             [
-                new ImportRecord("larkspur-current", "2026-03.csv", "larkspur-v1", "rejected", 0, 0, 0, 0, "The file is not UTF-8 text."),
+                new ImportRecord("larkspur-current", "2026-02.csv", null, "rejected", 0, 0, 0, 0, "The header columns \"Date\", \"Details\", \"Amount\" don't match any bank format we know."),
+                new ImportRecord("larkspur-current", "2026-03.csv", null, "rejected", 0, 0, 0, 0, "The file is not UTF-8 text."),
                 new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, 0, null),
             ],
             await ImportLog.All(db));
+    }
+
+    [Fact]
+    public async Task Rejects_a_statement_filed_under_another_banks_account()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixtureFrom("copperbeech-suppliers", "2026-04.csv", "larkspur-current", "2026-04.csv");
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal(
+            [new ImportRecord("larkspur-current", "2026-04.csv", "copperbeech-v1", "rejected", 0, 0, 0, 0, "This is a Copperbeech Bank statement, but larkspur-current is a Larkspur Bank account.")],
+            await ImportLog.All(db));
+        Assert.Empty(await TransactionStore.ForAccount(db, "larkspur-current"));
+    }
+
+    [Fact]
+    public async Task Imports_nothing_when_a_folder_has_no_line_in_the_accounts_file()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        statements.AddFixtureFrom("larkspur-current", "2026-04.csv", "mystery-account", "2026-04.csv");
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal("The folder mystery-account has no line in accounts.csv.", error.Message);
+        Assert.Empty(await ImportLog.All(db));
+    }
+
+    [Fact]
+    public async Task Imports_nothing_when_an_accounts_bank_has_changed_since_it_was_first_loaded()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        await FolderImporter.Import(db, statements.Folder);
+        statements.AddFixture("copperbeech-suppliers", "2026-04.csv", "2026-04.csv");
+        File.WriteAllText(statements.AccountsPath, "id,bank\ncopperbeech-suppliers,Copperbeech Bank\nlarkspur-current,Copperbeech Bank\n");
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal("accounts.csv says larkspur-current is a Copperbeech Bank account, but it was first loaded as a Larkspur Bank account.", error.Message);
+        Assert.Equal(["larkspur-current"], (await ImportLog.All(db)).Select(record => record.AccountId));
+    }
+
+    [Fact]
+    public async Task Imports_nothing_without_an_accounts_file()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        File.Delete(statements.AccountsPath);
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal($"There is no accounts.csv in {statements.Folder}.", error.Message);
+        Assert.Empty(await ImportLog.All(db));
     }
 }

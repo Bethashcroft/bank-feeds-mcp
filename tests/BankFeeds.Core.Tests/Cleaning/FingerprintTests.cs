@@ -23,6 +23,14 @@ public class FingerprintTests
     }
 
     [Fact]
+    public void Includes_the_time_when_the_bank_gives_one()
+    {
+        var sale = new BankTransaction(3, new DateOnly(2026, 4, 1), 38m, "EUR", "CARD SALES BATCH 0331B", DateTimeOffset.Parse("2026-03-31T23:30:00Z"));
+
+        Assert.Equal(["2026-04-01|38.00|EUR|CARD SALES BATCH 0331B|2026-03-31T23:30:00Z|1"], Fingerprint.ForEach([sale]));
+    }
+
+    [Fact]
     public void Numbers_identical_rows_so_two_real_payments_are_both_kept()
     {
         Assert.Equal(

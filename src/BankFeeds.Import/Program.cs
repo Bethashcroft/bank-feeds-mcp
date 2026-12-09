@@ -1,3 +1,4 @@
+using BankFeeds.Core.Accounts;
 using BankFeeds.Data;
 using Npgsql;
 
@@ -16,6 +17,14 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 await using var db = NpgsqlDataSource.Create(connectionString);
 await Migrator.Run(db);
-foreach (var record in await FolderImporter.Import(db, args[0]))
-    Console.WriteLine(record);
+try
+{
+    foreach (var record in await FolderImporter.Import(db, args[0]))
+        Console.WriteLine(record);
+}
+catch (SetupException problem)
+{
+    Console.Error.WriteLine(problem.Message);
+    return 1;
+}
 return 0;

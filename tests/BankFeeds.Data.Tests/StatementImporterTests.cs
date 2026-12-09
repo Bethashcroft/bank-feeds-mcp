@@ -1,4 +1,5 @@
-﻿using BankFeeds.Core.Statements;
+﻿using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Statements;
 using Npgsql;
 
 namespace BankFeeds.Data.Tests;
@@ -11,7 +12,7 @@ public class StatementImporterTests(PostgresServer server)
         await using var db = await server.NewDatabase();
         var file = StatementFile.FromBytes("2026-05.csv", "Date,Description,Amount,Balance\n01/05/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80\n31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60\n02/05/2026,BEAN\0THERE,-4.20,1991.60\n"u8.ToArray());
 
-        var record = await StatementImporter.Import(db, "larkspur-current", file);
+        var record = await StatementImporter.Import(db, TestAccounts.LarkspurCurrent, file);
 
         Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 3, 1, 0, 2, null), record);
         Assert.Equal([record], await ImportLog.All(db));
@@ -32,7 +33,7 @@ public class StatementImporterTests(PostgresServer server)
         var file = StatementFile.FromBytes("2026-05.csv", System.Text.Encoding.UTF8.GetBytes(
             $"Date,Description,Amount,Balance\n01/05/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80\n02/05/2026,{longDescription},-1.00,1994.80\n"));
 
-        var record = await StatementImporter.Import(db, "larkspur-current", file);
+        var record = await StatementImporter.Import(db, TestAccounts.LarkspurCurrent, file);
 
         Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 2, 1, 0, 1, null), record);
     }
@@ -50,10 +51,23 @@ public class StatementImporterTests(PostgresServer server)
             31/02/2026,QUARANTINED ROW,-1.00,1992.80
             """u8.ToArray());
 
-        await Assert.ThrowsAsync<PostgresException>(() => StatementImporter.Import(db, "larkspur-current", file));
+        await Assert.ThrowsAsync<PostgresException>(() => StatementImporter.Import(db, TestAccounts.LarkspurCurrent, file));
 
         Assert.Empty(await ImportLog.All(db));
         Assert.Empty(await TransactionStore.ForAccount(db, "larkspur-current"));
         Assert.Empty(await QuarantineStore.All(db));
+    }
+
+    [Fact]
+    public async Task Refuses_an_account_whose_bank_has_changed_since_it_was_first_loaded()
+    {
+        await using var db = await server.NewDatabase();
+        await StatementImporter.Import(db, TestAccounts.LarkspurCurrent, StatementFile.FromBytes("2026-04.csv", "Date,Description,Amount,Balance\n03/04/2026,COFFEE,-4.20,1995.80\n"u8.ToArray()));
+        var copperbeech = StatementFile.FromBytes("2026-05.csv", "Posted,Payee,Money In,Money Out,Balance\n02 May 2026,MILLSTONE FLOUR LTD,,£612.40,£3387.60\n"u8.ToArray());
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => StatementImporter.Import(db, new Account("larkspur-current", "Copperbeech Bank"), copperbeech));
+
+        Assert.Equal("accounts.csv says larkspur-current is a Copperbeech Bank account, but it was first loaded as a Larkspur Bank account.", error.Message);
+        Assert.Single(await ImportLog.All(db));
     }
 }

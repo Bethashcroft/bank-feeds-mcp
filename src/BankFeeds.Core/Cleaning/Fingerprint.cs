@@ -11,11 +11,18 @@ public static class Fingerprint
         return [.. rows.Select(row => Numbered(Key(row), timesSeen))];
     }
 
-    static string Key(BankTransaction row) => string.Join('|',
-        row.BookedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        row.Amount.ToString("0.00", CultureInfo.InvariantCulture),
-        row.Currency,
-        Tidied(row.Description));
+    static string Key(BankTransaction row)
+    {
+        var key = string.Join('|',
+            row.BookedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            row.Amount.ToString("0.00", CultureInfo.InvariantCulture),
+            row.Currency,
+            Tidied(row.Description));
+        return row.BookedAt is { } time ? $"{key}|{UtcText(time)}" : key;
+    }
+
+    static string UtcText(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     static string Numbered(string key, Dictionary<string, int> timesSeen)
     {
