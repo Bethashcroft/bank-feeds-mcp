@@ -1,4 +1,4 @@
-using BankFeeds.Core.Statements;
+﻿using BankFeeds.Core.Statements;
 
 namespace BankFeeds.Data.Tests;
 
@@ -53,7 +53,7 @@ public class FolderImporterTests(PostgresServer server)
         await FolderImporter.Import(db, FixturePaths.Statements);
 
         Assert.Equal(
-            [new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, null)],
+            [new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, 0, null)],
             await ImportLog.All(db));
     }
 
@@ -69,8 +69,8 @@ public class FolderImporterTests(PostgresServer server)
 
         Assert.Equal(
             [
-                new ImportRecord("larkspur-current", "2026-03.csv", "larkspur-v1", "rejected", 0, 0, 0, "The file is not UTF-8 text."),
-                new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, null),
+                new ImportRecord("larkspur-current", "2026-03.csv", "larkspur-v1", "rejected", 0, 0, 0, 0, "The file is not UTF-8 text."),
+                new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, 0, null),
             ],
             await ImportLog.All(db));
     }

@@ -1,4 +1,4 @@
-using BankFeeds.Core.Statements;
+﻿using BankFeeds.Core.Statements;
 using Npgsql;
 
 namespace BankFeeds.Data.Tests;
@@ -13,7 +13,7 @@ public class StatementImporterTests(PostgresServer server)
 
         var record = await StatementImporter.Import(db, "larkspur-current", file);
 
-        Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 3, 1, 2, null), record);
+        Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 3, 1, 0, 2, null), record);
         Assert.Equal([record], await ImportLog.All(db));
         Assert.Equal(
             [
@@ -21,6 +21,20 @@ public class StatementImporterTests(PostgresServer server)
                 new QuarantinedRow(4, "02/05/2026,BEAN\\0THERE,-4.20,1991.60", "Description contains a NUL character."),
             ],
             await QuarantineStore.All(db));
+    }
+
+    [Fact]
+    public async Task Quarantines_a_description_too_long_to_store_instead_of_failing_the_file()
+    {
+        await using var db = await server.NewDatabase();
+        var random = new Random(1);
+        var longDescription = new string([.. Enumerable.Range(0, 3000).Select(_ => (char)random.Next('A', 'Z' + 1))]);
+        var file = StatementFile.FromBytes("2026-05.csv", System.Text.Encoding.UTF8.GetBytes(
+            $"Date,Description,Amount,Balance\n01/05/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80\n02/05/2026,{longDescription},-1.00,1994.80\n"));
+
+        var record = await StatementImporter.Import(db, "larkspur-current", file);
+
+        Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 2, 1, 0, 1, null), record);
     }
 
     [Fact]

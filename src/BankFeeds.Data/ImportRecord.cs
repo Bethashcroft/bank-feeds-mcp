@@ -7,5 +7,6 @@ public sealed record ImportRecord(
     string Status,
     int RowsRead,
     int RowsLoaded,
+    int RowsDuplicate,
     int RowsQuarantined,
     string? Reason);

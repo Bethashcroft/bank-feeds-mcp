@@ -6,6 +6,7 @@ namespace BankFeeds.Core.Cleaning;
 public sealed partial class RowCheck
 {
     const decimal TooLarge = 10_000_000_000_000_000m;
+    const int LongestText = 500;
 
     readonly List<string> problems = [];
 
@@ -32,6 +33,8 @@ public sealed partial class RowCheck
     {
         if (string.IsNullOrWhiteSpace(text))
             return Fail<string>($"{column} is empty.");
+        if (text.Length > LongestText)
+            return Fail<string>($"{column} is longer than {LongestText} characters.");
         return text.Contains('\0') ? Fail<string>($"{column} contains a NUL character.") : text;
     }
 

@@ -13,6 +13,19 @@ public class RowCheckTests
     };
 
     [Fact]
+    public void Refuses_text_longer_than_any_real_bank_description()
+    {
+        var justFits = new RowCheck();
+        var tooLong = new RowCheck();
+
+        justFits.Text("Description", new string('A', 500));
+        tooLong.Text("Description", new string('A', 501));
+
+        Assert.True(justFits.Passed);
+        Assert.Equal("Description is longer than 500 characters.", tooLong.Problems);
+    }
+
+    [Fact]
     public void Refuses_a_fraction_of_a_penny_too_small_for_a_decimal_to_hold()
     {
         var check = new RowCheck();

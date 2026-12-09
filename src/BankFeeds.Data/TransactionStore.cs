@@ -1,3 +1,4 @@
+using BankFeeds.Core.Cleaning;
 using BankFeeds.Core.Statements;
 using Npgsql;
 
@@ -6,10 +7,11 @@ namespace BankFeeds.Data;
 public static class TransactionStore
 {
     const string InsertSql = """
-        insert into transactions (account_id, import_id, line_number, booked_on, amount, currency, description)
-        select @account, @import, line_number, booked_on, amount, currency, description
-        from unnest(@lines, @dates, @amounts, @currencies, @descriptions)
-            as source (line_number, booked_on, amount, currency, description)
+        insert into transactions (account_id, import_id, line_number, booked_on, amount, currency, description, fingerprint)
+        select @account, @import, line_number, booked_on, amount, currency, description, fingerprint
+        from unnest(@lines, @dates, @amounts, @currencies, @descriptions, @fingerprints)
+            as source (line_number, booked_on, amount, currency, description, fingerprint)
+        on conflict (account_id, fingerprint) do nothing
         """;
 
     const string ForAccountSql = """
@@ -29,6 +31,7 @@ public static class TransactionStore
         command.Parameters.AddWithValue("amounts", rows.Select(row => row.Amount).ToArray());
         command.Parameters.AddWithValue("currencies", rows.Select(row => row.Currency).ToArray());
         command.Parameters.AddWithValue("descriptions", rows.Select(row => row.Description).ToArray());
+        command.Parameters.AddWithValue("fingerprints", Fingerprint.ForEach(rows).ToArray());
         return await command.ExecuteNonQueryAsync();
     }
 
