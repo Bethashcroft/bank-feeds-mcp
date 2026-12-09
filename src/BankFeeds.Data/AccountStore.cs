@@ -1,4 +1,5 @@
 using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Setup;
 using Dapper;
 using Npgsql;
 

@@ -1,4 +1,4 @@
-using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Setup;
 using BankFeeds.Core.Statements;
 
 namespace BankFeeds.Data.Tests;
@@ -14,22 +14,22 @@ public class FolderImporterTests(PostgresServer server)
 
         Assert.Equal(
             [
-                new BankTransaction(2, new DateOnly(2026, 4, 1), 2000.00m, "GBP", "TRANSFER FROM HARBOURLINE"),
-                new BankTransaction(3, new DateOnly(2026, 4, 3), -4.20m, "GBP", "CARD PAYMENT TO BEAN THERE COFFEE"),
-                new BankTransaction(4, new DateOnly(2026, 4, 5), 3800.00m, "GBP", "FASTER PAYMENT FROM OAKFIELD CAFES, INV 1042"),
+                new BankTransaction(2, new DateOnly(2026, 4, 1), 2000.00m, "GBP", "TRANSFER FROM HARBOURLINE") { AmountGbp = 2000.00m },
+                new BankTransaction(3, new DateOnly(2026, 4, 3), -4.20m, "GBP", "CARD PAYMENT TO BEAN THERE COFFEE") { AmountGbp = -4.20m },
+                new BankTransaction(4, new DateOnly(2026, 4, 5), 3800.00m, "GBP", "FASTER PAYMENT FROM OAKFIELD CAFES, INV 1042") { AmountGbp = 3800.00m },
             ],
             await TransactionStore.ForAccount(db, "larkspur-current"));
         Assert.Equal(
             [
-                new BankTransaction(2, new DateOnly(2026, 4, 1), 5000.00m, "GBP", "TRANSFER FROM LARKSPUR"),
-                new BankTransaction(3, new DateOnly(2026, 4, 2), -1612.40m, "GBP", "MILLSTONE FLOUR LTD"),
+                new BankTransaction(2, new DateOnly(2026, 4, 1), 5000.00m, "GBP", "TRANSFER FROM LARKSPUR") { AmountGbp = 5000.00m },
+                new BankTransaction(3, new DateOnly(2026, 4, 2), -1612.40m, "GBP", "MILLSTONE FLOUR LTD") { AmountGbp = -1612.40m },
             ],
             await TransactionStore.ForAccount(db, "copperbeech-suppliers"));
         Assert.Equal(
             [
-                new BankTransaction(2, new DateOnly(2026, 3, 31), 412.50m, "GBP", "CARD SALES BATCH 0331A", DateTimeOffset.Parse("2026-03-31T09:15:00Z")),
-                new BankTransaction(3, new DateOnly(2026, 4, 1), 38.00m, "EUR", "CARD SALES BATCH 0331B", DateTimeOffset.Parse("2026-03-31T23:30:00Z")),
-                new BankTransaction(4, new DateOnly(2026, 4, 1), -2000.00m, "GBP", "TRANSFER TO LARKSPUR PAYOUT 0401", DateTimeOffset.Parse("2026-04-01T08:00:00Z")),
+                new BankTransaction(2, new DateOnly(2026, 3, 31), 412.50m, "GBP", "CARD SALES BATCH 0331A", DateTimeOffset.Parse("2026-03-31T09:15:00Z")) { AmountGbp = 412.50m },
+                new BankTransaction(3, new DateOnly(2026, 4, 1), 38.00m, "EUR", "CARD SALES BATCH 0331B", DateTimeOffset.Parse("2026-03-31T23:30:00Z")) { AmountGbp = 32.68m },
+                new BankTransaction(4, new DateOnly(2026, 4, 1), -2000.00m, "GBP", "TRANSFER TO LARKSPUR PAYOUT 0401", DateTimeOffset.Parse("2026-04-01T08:00:00Z")) { AmountGbp = -2000.00m },
             ],
             await TransactionStore.ForAccount(db, "harbourline-takings"));
     }
@@ -138,6 +138,52 @@ public class FolderImporterTests(PostgresServer server)
 
         Assert.Equal("accounts.csv says larkspur-current is a Copperbeech Bank account, but it was first loaded as a Larkspur Bank account.", error.Message);
         Assert.Equal(["larkspur-current"], (await ImportLog.All(db)).Select(record => record.AccountId));
+    }
+
+    [Fact]
+    public async Task Quarantines_a_foreign_row_with_no_rate_for_its_month()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.Add("harbourline-takings", "2026-05.csv", """
+            timestamp,counterparty,reference,amount,currency,direction
+            2026-05-02T09:00:00Z,CARD SALES,BATCH 0502A,10.00,GBP,in
+            2026-05-02T10:00:00Z,CARD SALES,BATCH 0502B,38.00,EUR,in
+            """u8.ToArray());
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal([new ImportRecord("harbourline-takings", "2026-05.csv", "harbourline-v1", "loaded", 2, 1, 0, 1, null)], await ImportLog.All(db));
+        Assert.Equal("There is no EUR rate for 2026-05.", Assert.Single(await QuarantineStore.All(db)).Reason);
+    }
+
+    [Fact]
+    public async Task Imports_nothing_when_a_rate_has_changed_since_it_was_first_loaded()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        await FolderImporter.Import(db, statements.Folder);
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        File.WriteAllText(statements.ExchangeRatesPath, "currency,month,gbp_per_unit\nEUR,2026-03,0.8500\nEUR,2026-04,0.8700\n");
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal("exchange_rates.csv gives the EUR rate for 2026-04 as 0.8700, but the database already has 0.8600.", error.Message);
+        Assert.Empty(await ImportLog.All(db));
+    }
+
+    [Fact]
+    public async Task Imports_nothing_without_an_exchange_rates_file()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        File.Delete(statements.ExchangeRatesPath);
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal($"There is no exchange_rates.csv in {statements.Folder}.", error.Message);
+        Assert.Empty(await ImportLog.All(db));
     }
 
     [Fact]

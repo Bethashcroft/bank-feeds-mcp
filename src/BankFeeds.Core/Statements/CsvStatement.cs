@@ -35,7 +35,7 @@ public static class CsvStatement
             return RowResult.Bad(row.LineNumber, rawLine, $"The row has {row.FieldCount} fields but the header has {format.Header.Count}.");
         var check = new RowCheck();
         var transaction = format.ToTransaction(row, check);
-        return check.Passed ? RowResult.Good(transaction) : RowResult.Bad(row.LineNumber, rawLine, check.Problems);
+        return check.Passed ? RowResult.Good(transaction, rawLine) : RowResult.Bad(row.LineNumber, rawLine, check.Problems);
     }
 
     static string Quoted(IEnumerable<string> names) => string.Join(", ", names.Select(name => $"\"{name}\""));

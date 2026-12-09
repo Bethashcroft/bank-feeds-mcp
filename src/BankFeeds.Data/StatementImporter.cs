@@ -1,4 +1,5 @@
 ﻿using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Rates;
 using BankFeeds.Core.Statements;
 using Npgsql;
 
@@ -6,9 +7,9 @@ namespace BankFeeds.Data;
 
 public static class StatementImporter
 {
-    public static async Task<ImportRecord> Import(NpgsqlDataSource db, Account account, StatementFile file)
+    public static async Task<ImportRecord> Import(NpgsqlDataSource db, Account account, StatementFile file, ExchangeRates rates)
     {
-        var statement = StatementReader.Read(file).ForAccount(account);
+        var statement = StatementReader.Read(file).ForAccount(account).InPounds(rates);
         await using var connection = await db.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await AccountStore.AddOrCheck(connection, account);

@@ -1,4 +1,5 @@
 using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Setup;
 
 namespace BankFeeds.Core.Tests.Accounts;
 

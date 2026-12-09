@@ -1,4 +1,5 @@
 using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Rates;
 using BankFeeds.Core.Statements;
 
 namespace BankFeeds.Core.Tests.Statements;
@@ -31,5 +32,36 @@ public class StatementTests
         var statement = CsvStatement.Read("Date,Details,Amount\n");
 
         Assert.Same(statement, statement.ForAccount(new Account("larkspur-current", "Larkspur Bank")));
+    }
+
+    [Fact]
+    public void Converts_each_row_to_pounds_and_quarantines_a_row_with_no_rate_for_its_month()
+    {
+        var rates = new ExchangeRates([new ExchangeRate("EUR", new DateOnly(2026, 4, 1), 0.86m)]);
+
+        var statement = CsvStatement.Read("""
+            timestamp,counterparty,reference,amount,currency,direction
+            2026-04-01T09:00:00Z,CARD SALES,BATCH 1,10.00,GBP,in
+            2026-04-30T23:30:00Z,CARD SALES,BATCH 2,38.00,EUR,in
+            2026-04-01T10:00:00Z,CARD SALES,BATCH 3,sideways,GBP,in
+            2026-04-01T11:00:00Z,CARD SALES,BATCH 4,38.00,EUR,in
+            """).InPounds(rates);
+
+        Assert.Equal([10.00m, 32.68m], statement.Transactions.Select(row => row.AmountGbp));
+        Assert.Equal(
+            [
+                new QuarantinedRow(3, "2026-04-30T23:30:00Z,CARD SALES,BATCH 2,38.00,EUR,in", "There is no EUR rate for 2026-05."),
+                new QuarantinedRow(4, "2026-04-01T10:00:00Z,CARD SALES,BATCH 3,sideways,GBP,in", "amount \"sideways\" is not a number."),
+            ],
+            statement.Quarantined);
+        Assert.Equal(4, statement.RowsRead);
+    }
+
+    [Fact]
+    public void Keeps_a_rejected_statement_rejected_when_converting_to_pounds()
+    {
+        var statement = CsvStatement.Read(CopperbeechStatement).ForAccount(new Account("larkspur-current", "Larkspur Bank"));
+
+        Assert.Equal(statement.Rejection, statement.InPounds(ExchangeRates.None).Rejection);
     }
 }

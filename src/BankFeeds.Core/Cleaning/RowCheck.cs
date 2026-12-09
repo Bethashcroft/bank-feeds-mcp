@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
+using BankFeeds.Core.Definitions;
 
 namespace BankFeeds.Core.Cleaning;
 
@@ -34,10 +34,7 @@ public sealed partial class RowCheck
     }
 
     public string CurrencyCode(string column, string text) =>
-        CurrencyShape().IsMatch(text) ? text : Fail<string>($"{column} \"{text}\" is not a three-letter currency code.");
-
-    [GeneratedRegex(@"^[A-Z]{3}\z")]
-    private static partial Regex CurrencyShape();
+        Currency.IsCode(text) ? text : Fail<string>($"{column} \"{text}\" is not a three-letter currency code.");
 
     T Fail<T>(string problem)
     {

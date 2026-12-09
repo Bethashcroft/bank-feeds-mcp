@@ -4,11 +4,17 @@ sealed class TempStatements : IDisposable
 {
     readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("bankfeeds-");
 
-    public TempStatements() => File.Copy(Path.Combine(FixturePaths.Statements, "accounts.csv"), AccountsPath);
+    public TempStatements()
+    {
+        File.Copy(Path.Combine(FixturePaths.Statements, "accounts.csv"), AccountsPath);
+        File.Copy(Path.Combine(FixturePaths.Statements, "exchange_rates.csv"), ExchangeRatesPath);
+    }
 
     public string Folder => folder.FullName;
 
     public string AccountsPath => Path.Combine(Folder, "accounts.csv");
+
+    public string ExchangeRatesPath => Path.Combine(Folder, "exchange_rates.csv");
 
     public string Add(string account, string fileName, byte[] bytes)
     {

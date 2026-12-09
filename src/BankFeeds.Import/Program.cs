@@ -1,4 +1,4 @@
-using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Setup;
 using BankFeeds.Data;
 using Npgsql;
 

@@ -1,4 +1,6 @@
 using BankFeeds.Core.Accounts;
+using BankFeeds.Core.Rates;
+using BankFeeds.Core.Setup;
 using BankFeeds.Core.Statements;
 using Npgsql;
 
@@ -16,11 +18,13 @@ public static class FolderImporter
     public static async Task<IReadOnlyList<ImportRecord>> Import(NpgsqlDataSource db, string folder)
     {
         var accountFolders = AccountFolders(folder);
+        var rates = ExchangeRatesFile.Load(folder);
         await AccountStore.AddOrCheckAll(db, accountFolders.Select(pair => pair.Account));
+        await ExchangeRateStore.AddOrCheckAll(db, rates);
         var records = new List<ImportRecord>();
         foreach (var (accountFolder, account) in accountFolders)
             foreach (var path in Sorted(Directory.GetFiles(accountFolder, "*.csv", EveryCsvFile)))
-                records.Add(await StatementImporter.Import(db, account, StatementFile.Load(path)));
+                records.Add(await StatementImporter.Import(db, account, StatementFile.Load(path), rates));
         return records;
     }
 
