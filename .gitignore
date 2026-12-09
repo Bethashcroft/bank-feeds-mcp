@@ -5,6 +5,7 @@ obj/
 .idea/
 *.user
 TestResults/
+.claude/settings.json
 data/
 *.csv
 !tests/**/*.csv

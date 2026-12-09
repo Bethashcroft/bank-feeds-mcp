@@ -1,0 +1,21 @@
+using Npgsql;
+
+namespace BankFeeds.Data.Tests;
+
+public class SchemaTests(PostgresServer server)
+{
+    [Fact]
+    public async Task Refuses_an_import_log_whose_rows_do_not_add_up()
+    {
+        await using var db = await server.NewDatabase();
+        await using var command = db.CreateCommand("""
+            insert into accounts (id, bank) values ('larkspur-current', 'Larkspur Bank');
+            insert into imports (account_id, file_name, file_sha256, format, status, rows_read, rows_loaded, rows_quarantined)
+            values ('larkspur-current', '2026-04.csv', 'abc', 'larkspur-v1', 'loaded', 3, 1, 1);
+            """);
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("imports_rows_add_up", error.ConstraintName);
+    }
+}

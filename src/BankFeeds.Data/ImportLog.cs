@@ -14,13 +14,15 @@ public static class ImportLog
 
     const string FinishSql = """
         update imports
-        set status = @Status, rows_read = @RowsRead, rows_loaded = @RowsLoaded
+        set status = @Status, rows_read = @RowsRead, rows_loaded = @RowsLoaded,
+            rows_quarantined = @RowsQuarantined, reason = @Reason
         where id = @importId
         """;
 
     const string AllSql = """
         select account_id as AccountId, file_name as FileName, format as Format, status as Status,
-               rows_read as RowsRead, rows_loaded as RowsLoaded
+               rows_read as RowsRead, rows_loaded as RowsLoaded, rows_quarantined as RowsQuarantined,
+               reason as Reason
         from imports
         order by id
         """;
@@ -29,7 +31,15 @@ public static class ImportLog
         connection.ExecuteScalarAsync<long>(StartSql, new { accountId, file.Name, file.Sha256, format });
 
     public static Task Finish(NpgsqlConnection connection, long importId, ImportRecord record) =>
-        connection.ExecuteAsync(FinishSql, new { importId, record.Status, record.RowsRead, record.RowsLoaded });
+        connection.ExecuteAsync(FinishSql, new
+        {
+            importId,
+            record.Status,
+            record.RowsRead,
+            record.RowsLoaded,
+            record.RowsQuarantined,
+            Reason = record.Reason is null ? null : PostgresText.WithoutNul(record.Reason),
+        });
 
     public static async Task<IReadOnlyList<ImportRecord>> All(NpgsqlDataSource db)
     {

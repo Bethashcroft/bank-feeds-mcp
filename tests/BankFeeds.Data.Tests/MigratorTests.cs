@@ -9,6 +9,6 @@ public class MigratorTests(PostgresServer server)
 
         await Migrator.Run(db);
 
-        Assert.Equal(["0001_create_tables.sql"], await Migrator.Applied(db));
+        Assert.Equal(["0001_create_tables.sql", "0002_quarantine.sql"], await Migrator.Applied(db));
     }
 }

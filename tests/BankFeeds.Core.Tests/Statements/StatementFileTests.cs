@@ -1,4 +1,3 @@
-using System.Text;
 using BankFeeds.Core.Statements;
 
 namespace BankFeeds.Core.Tests.Statements;
@@ -10,9 +9,8 @@ public class StatementFileTests
     {
         byte[] bytes = [0xEF, 0xBB, 0xBF, .. "Date,Description\n"u8];
 
-        var file = StatementFile.FromBytes("2026-04.csv", bytes);
-
-        Assert.Equal("Date,Description\n", file.Text);
+        Assert.True(StatementFile.FromBytes("2026-04.csv", bytes).TryReadText(out var text));
+        Assert.Equal("Date,Description\n", text);
     }
 
     [Fact]
@@ -20,7 +18,7 @@ public class StatementFileTests
     {
         byte[] windows1252 = [.. "CAF"u8, 0xC9, .. " "u8, 0xA3, .. "5"u8];
 
-        Assert.Throws<DecoderFallbackException>(() => StatementFile.FromBytes("2026-04.csv", windows1252));
+        Assert.False(StatementFile.FromBytes("2026-04.csv", windows1252).TryReadText(out _));
     }
 
     [Fact]
@@ -28,7 +26,7 @@ public class StatementFileTests
     {
         byte[] windows1252 = [0xEF, 0xBB, 0xBF, .. "CAF"u8, 0xC9, .. " "u8, 0xA3, .. "5"u8];
 
-        Assert.Throws<DecoderFallbackException>(() => StatementFile.FromBytes("2026-04.csv", windows1252));
+        Assert.False(StatementFile.FromBytes("2026-04.csv", windows1252).TryReadText(out _));
     }
 
     [Fact]

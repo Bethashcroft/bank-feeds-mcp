@@ -10,15 +10,26 @@ public static class StatementImporter
 
     public static async Task<ImportRecord> Import(NpgsqlDataSource db, string accountId, StatementFile file)
     {
-        var rows = Larkspur.Read(file.Text);
+        var statement = StatementReader.Read(file);
         await using var connection = await db.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await AccountStore.AddIfNew(connection, accountId, Bank);
         var importId = await ImportLog.Start(connection, accountId, file, Format);
-        var loaded = await TransactionStore.Insert(connection, accountId, importId, rows);
-        var record = new ImportRecord(accountId, file.Name, Format, "loaded", rows.Count, loaded);
+        var loaded = await TransactionStore.Insert(connection, accountId, importId, statement.Transactions);
+        await QuarantineStore.Insert(connection, importId, statement.Quarantined);
+        var record = ToRecord(accountId, file.Name, statement, loaded);
         await ImportLog.Finish(connection, importId, record);
         await transaction.CommitAsync();
         return record;
     }
+
+    static ImportRecord ToRecord(string accountId, string fileName, Statement statement, int loaded) => new(
+        accountId,
+        fileName,
+        Format,
+        statement.Rejection is null ? "loaded" : "rejected",
+        statement.RowsRead,
+        loaded,
+        statement.Quarantined.Count,
+        statement.Rejection);
 }

@@ -6,18 +6,40 @@ namespace BankFeeds.Data.Tests;
 public class StatementImporterTests(PostgresServer server)
 {
     [Fact]
-    public async Task A_file_that_fails_partway_leaves_nothing_behind()
+    public async Task Quarantines_bad_rows_and_counts_them_in_the_log()
     {
         await using var db = await server.NewDatabase();
+        var file = StatementFile.FromBytes("2026-05.csv", "Date,Description,Amount,Balance\n01/05/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80\n31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60\n02/05/2026,BEAN\0THERE,-4.20,1991.60\n"u8.ToArray());
+
+        var record = await StatementImporter.Import(db, "larkspur-current", file);
+
+        Assert.Equal(new ImportRecord("larkspur-current", "2026-05.csv", "larkspur-v1", "loaded", 3, 1, 2, null), record);
+        Assert.Equal([record], await ImportLog.All(db));
+        Assert.Equal(
+            [
+                new QuarantinedRow(3, "31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60", "Date \"31/02/2026\" is not a real date in the form dd/MM/yyyy."),
+                new QuarantinedRow(4, "02/05/2026,BEAN\\0THERE,-4.20,1991.60", "Description contains a NUL character."),
+            ],
+            await QuarantineStore.All(db));
+    }
+
+    [Fact]
+    public async Task A_database_error_partway_leaves_nothing_behind()
+    {
+        await using var db = await server.NewDatabase();
+        await db.CreateCommand("alter table transactions add constraint fail_for_test check (description <> 'FAIL HERE')").ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         var file = StatementFile.FromBytes("2026-05.csv", """
             Date,Description,Amount,Balance
             01/05/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1995.80
-            02/05/2026,AMOUNT TOO LARGE FOR THE DATABASE,99999999999999999.00,0.00
+            02/05/2026,FAIL HERE,-1.00,1994.80
+            03/05/2026,BAD DATE BELOW,-1.00,1993.80
+            31/02/2026,QUARANTINED ROW,-1.00,1992.80
             """u8.ToArray());
 
         await Assert.ThrowsAsync<PostgresException>(() => StatementImporter.Import(db, "larkspur-current", file));
 
         Assert.Empty(await ImportLog.All(db));
         Assert.Empty(await TransactionStore.ForAccount(db, "larkspur-current"));
+        Assert.Empty(await QuarantineStore.All(db));
     }
 }

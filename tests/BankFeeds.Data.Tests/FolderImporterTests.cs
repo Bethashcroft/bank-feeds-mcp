@@ -24,42 +24,25 @@ public class FolderImporterTests(PostgresServer server)
     public async Task Imports_a_statement_whatever_the_case_of_its_extension()
     {
         await using var db = await server.NewDatabase();
-        var folder = Directory.CreateTempSubdirectory("bankfeeds-");
-        try
-        {
-            var account = folder.CreateSubdirectory("larkspur-current");
-            File.Copy(Path.Combine(FixturePaths.Statements, "larkspur-current", "2026-04.csv"), Path.Combine(account.FullName, "2026-04.CSV"));
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.CSV");
 
-            var records = await FolderImporter.Import(db, folder.FullName);
+        var records = await FolderImporter.Import(db, statements.Folder);
 
-            Assert.Equal(["2026-04.CSV"], records.Select(record => record.FileName));
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        Assert.Equal(["2026-04.CSV"], records.Select(record => record.FileName));
     }
 
     [Fact]
     public async Task Imports_a_statement_even_when_it_is_a_hidden_file()
     {
         await using var db = await server.NewDatabase();
-        var folder = Directory.CreateTempSubdirectory("bankfeeds-");
-        try
-        {
-            var account = folder.CreateSubdirectory("larkspur-current");
-            var path = Path.Combine(account.FullName, "2026-04.csv");
-            File.Copy(Path.Combine(FixturePaths.Statements, "larkspur-current", "2026-04.csv"), path);
-            File.SetAttributes(path, FileAttributes.Hidden);
+        using var statements = new TempStatements();
+        var path = statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        File.SetAttributes(path, FileAttributes.Hidden);
 
-            var records = await FolderImporter.Import(db, folder.FullName);
+        var records = await FolderImporter.Import(db, statements.Folder);
 
-            Assert.Equal(["2026-04.csv"], records.Select(record => record.FileName));
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        Assert.Equal(["2026-04.csv"], records.Select(record => record.FileName));
     }
 
     [Fact]
@@ -70,7 +53,25 @@ public class FolderImporterTests(PostgresServer server)
         await FolderImporter.Import(db, FixturePaths.Statements);
 
         Assert.Equal(
-            [new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3)],
+            [new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, null)],
+            await ImportLog.All(db));
+    }
+
+    [Fact]
+    public async Task Logs_a_rejected_file_and_carries_on_with_the_next()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.Add("larkspur-current", "2026-03.csv", [.. "Date,Description,Amount,Balance\n03/03/2026,CAF"u8, 0xC9, .. ",-4.20,1995.80\n"u8]);
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal(
+            [
+                new ImportRecord("larkspur-current", "2026-03.csv", "larkspur-v1", "rejected", 0, 0, 0, "The file is not UTF-8 text."),
+                new ImportRecord("larkspur-current", "2026-04.csv", "larkspur-v1", "loaded", 3, 3, 0, null),
+            ],
             await ImportLog.All(db));
     }
 }

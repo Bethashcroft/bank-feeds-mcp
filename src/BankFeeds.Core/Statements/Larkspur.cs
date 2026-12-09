@@ -1,30 +1,18 @@
-﻿using System.Globalization;
+﻿using BankFeeds.Core.Cleaning;
 using CsvHelper;
 
 namespace BankFeeds.Core.Statements;
 
 public static class Larkspur
 {
-    static readonly CsvReaderOptions Options = new()
-    {
-        Separator = ',',
-        HasHeader = true,
-        TrackLineNumbers = true,
-    };
+    static readonly string[] Header = ["Date", "Description", "Amount", "Balance"];
 
-    public static IReadOnlyList<BankTransaction> Read(string csv)
-    {
-        using var reader = CsvReader.FromText(csv, Options);
-        var rows = new List<BankTransaction>();
-        while (reader.Read())
-            rows.Add(ToTransaction(reader));
-        return rows;
-    }
+    public static Statement Read(string csv) => CsvStatement.Read(csv, "Larkspur", Header, ToTransaction);
 
-    static BankTransaction ToTransaction(CsvReader row) => new(
+    static BankTransaction ToTransaction(CsvReader row, RowCheck check) => new(
         row.LineNumber,
-        DateOnly.ParseExact(row.GetString("Date"), "dd/MM/yyyy", CultureInfo.InvariantCulture),
-        Amount.Parse(row.GetString("Amount")),
+        check.Date("Date", row.GetString("Date"), "dd/MM/yyyy"),
+        check.Amount("Amount", row.GetString("Amount")),
         "GBP",
-        row.GetString("Description"));
+        check.Text("Description", row.GetString("Description")));
 }
