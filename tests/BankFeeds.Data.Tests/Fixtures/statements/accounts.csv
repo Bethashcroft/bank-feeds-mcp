@@ -1,4 +1,4 @@
-id,bank
-copperbeech-suppliers,Copperbeech Bank
-harbourline-takings,Harbourline Bank
-larkspur-current,Larkspur Bank
+id,bank,opening_balance,opening_date
+copperbeech-suppliers,Copperbeech Bank,0.00,2026-01-01
+harbourline-takings,Harbourline Bank,0.00,2026-01-01
+larkspur-current,Larkspur Bank,0.00,2026-01-01

@@ -9,7 +9,7 @@ public class SchemaTests(PostgresServer server)
     {
         await using var db = await server.NewDatabase();
         await using var command = db.CreateCommand("""
-            insert into accounts (id, bank) values ('larkspur-current', 'Larkspur Bank');
+            insert into accounts (id, bank, opening_balance, opening_date) values ('larkspur-current', 'Larkspur Bank', 0, '2026-01-01');
             insert into imports (account_id, file_name, file_sha256, format, status, rows_read, rows_loaded, rows_quarantined)
             values ('larkspur-current', '2026-04.csv', 'abc', 'larkspur-v1', 'loaded', 3, 1, 1);
             """);
@@ -24,7 +24,7 @@ public class SchemaTests(PostgresServer server)
     {
         await using var db = await server.NewDatabase();
         await using var command = db.CreateCommand("""
-            insert into accounts (id, bank) values ('larkspur-current', 'Larkspur Bank');
+            insert into accounts (id, bank, opening_balance, opening_date) values ('larkspur-current', 'Larkspur Bank', 0, '2026-01-01');
             insert into imports (account_id, file_name, file_sha256, format, status, rows_read, rows_loaded)
             values ('larkspur-current', '2026-04.csv', 'abc', null, 'loaded', 1, 1);
             """);

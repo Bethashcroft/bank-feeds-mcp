@@ -17,9 +17,10 @@ public static class FolderImporter
 
     public static async Task<IReadOnlyList<ImportRecord>> Import(NpgsqlDataSource db, string folder)
     {
-        var accountFolders = AccountFolders(folder);
+        var accounts = AccountsFile.Load(folder);
+        var accountFolders = AccountFolders(folder, accounts);
         var rates = ExchangeRatesFile.Load(folder);
-        await AccountStore.AddOrCheckAll(db, accountFolders.Select(pair => pair.Account));
+        await AccountStore.AddOrCheckAll(db, accounts);
         await ExchangeRateStore.AddOrCheckAll(db, rates);
         var records = new List<ImportRecord>();
         foreach (var (accountFolder, account) in accountFolders)
@@ -28,11 +29,8 @@ public static class FolderImporter
         return records;
     }
 
-    static List<(string Folder, Account Account)> AccountFolders(string folder)
-    {
-        var accounts = AccountsFile.Load(folder);
-        return [.. Sorted(Directory.GetDirectories(folder)).Select(path => (path, AccountFor(path, accounts)))];
-    }
+    static List<(string Folder, Account Account)> AccountFolders(string folder, IReadOnlyList<Account> accounts) =>
+        [.. Sorted(Directory.GetDirectories(folder)).Select(path => (path, AccountFor(path, accounts)))];
 
     static Account AccountFor(string folder, IReadOnlyList<Account> accounts)
     {

@@ -1,3 +1,4 @@
+using BankFeeds.Core.Reports;
 using BankFeeds.Core.Setup;
 using BankFeeds.Data;
 using Npgsql;
@@ -21,6 +22,9 @@ try
 {
     foreach (var record in await FolderImporter.Import(db, args[0]))
         Console.WriteLine(record);
+    Console.WriteLine();
+    foreach (var line in CashFlowTable.Lines(await CashFlowReader.ByMonth(db)))
+        Console.WriteLine(line);
 }
 catch (SetupException problem)
 {

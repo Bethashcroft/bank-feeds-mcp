@@ -1,4 +1,3 @@
-using BankFeeds.Core.Accounts;
 using BankFeeds.Core.Rates;
 using BankFeeds.Core.Setup;
 using BankFeeds.Core.Statements;
@@ -21,7 +20,7 @@ public class StatementImporterTests(PostgresServer server)
         Assert.Equal(
             [
                 new QuarantinedRow(3, "31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60", "Date \"31/02/2026\" is not a real date in the form dd/MM/yyyy."),
-                new QuarantinedRow(4, "02/05/2026,BEAN\\0THERE,-4.20,1991.60", "Description contains a NUL character."),
+                new QuarantinedRow(4, "02/05/2026,BEAN\\0THERE,-4.20,1991.60", "Description contains a NUL character.", new DateOnly(2026, 5, 2)),
             ],
             await QuarantineStore.All(db));
     }
@@ -67,7 +66,7 @@ public class StatementImporterTests(PostgresServer server)
         await StatementImporter.Import(db, TestAccounts.LarkspurCurrent, StatementFile.FromBytes("2026-04.csv", "Date,Description,Amount,Balance\n03/04/2026,COFFEE,-4.20,1995.80\n"u8.ToArray()), ExchangeRates.None);
         var copperbeech = StatementFile.FromBytes("2026-05.csv", "Posted,Payee,Money In,Money Out,Balance\n02 May 2026,MILLSTONE FLOUR LTD,,£612.40,£3387.60\n"u8.ToArray());
 
-        var error = await Assert.ThrowsAsync<SetupException>(() => StatementImporter.Import(db, new Account("larkspur-current", "Copperbeech Bank"), copperbeech, ExchangeRates.None));
+        var error = await Assert.ThrowsAsync<SetupException>(() => StatementImporter.Import(db, TestAccounts.LarkspurCurrent with { Bank = "Copperbeech Bank" }, copperbeech, ExchangeRates.None));
 
         Assert.Equal("accounts.csv says larkspur-current is a Copperbeech Bank account, but it was first loaded as a Larkspur Bank account.", error.Message);
         Assert.Single(await ImportLog.All(db));

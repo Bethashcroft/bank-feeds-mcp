@@ -68,12 +68,12 @@ public class LarkspurTests
         Assert.Equal(
             [
                 new QuarantinedRow(3, "31/02/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20,1991.60", "Date \"31/02/2026\" is not a real date in the form dd/MM/yyyy."),
-                new QuarantinedRow(4, "04/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,N/A,1991.60", "Amount \"N/A\" is not a number."),
-                new QuarantinedRow(5, "04/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.205,1991.60", "Amount \"-4.205\" has a fraction of a penny."),
-                new QuarantinedRow(6, "04/04/2026,,-4.20,1991.60", "Description is empty."),
+                new QuarantinedRow(4, "04/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,N/A,1991.60", "Amount \"N/A\" is not a number.", new DateOnly(2026, 4, 4)),
+                new QuarantinedRow(5, "04/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.205,1991.60", "Amount \"-4.205\" has a fraction of a penny.", new DateOnly(2026, 4, 4)),
+                new QuarantinedRow(6, "04/04/2026,,-4.20,1991.60", "Description is empty.", new DateOnly(2026, 4, 4)),
                 new QuarantinedRow(7, "04/04/2026,CARD PAYMENT TO BEAN THERE COFFEE,-4.20", "The row has 3 fields but the header has 4."),
                 new QuarantinedRow(8, "05/04/2026,\"BROKEN \"QUOTE,-1.00,1990.60", "The row has broken quotes."),
-                new QuarantinedRow(9, "06/04/2026,BIG,99999999999999999.00,0.00", "Amount \"99999999999999999.00\" is too large."),
+                new QuarantinedRow(9, "06/04/2026,BIG,99999999999999999.00,0.00", "Amount \"99999999999999999.00\" is too large.", new DateOnly(2026, 4, 6)),
                 new QuarantinedRow(10, "2026-04-07,,abc,0.00", "Date \"2026-04-07\" is not a real date in the form dd/MM/yyyy. Amount \"abc\" is not a number. Description is empty."),
             ],
             statement.Quarantined);

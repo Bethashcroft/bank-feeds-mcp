@@ -14,11 +14,9 @@ public static partial class Currency
     {
         if (row.Currency == Reporting)
             return row.Amount;
-        var rate = rates.For(row.Currency, MonthOf(row.BookedOn));
+        var rate = rates.For(row.Currency, Month.Of(row.BookedOn));
         return rate is null ? null : Money.ToPenny(row.Amount * rate.Value);
     }
-
-    public static DateOnly MonthOf(DateOnly ukDate) => new(ukDate.Year, ukDate.Month, 1);
 
     [GeneratedRegex(@"^[A-Z]{3}\z")]
     private static partial Regex CodeShape();

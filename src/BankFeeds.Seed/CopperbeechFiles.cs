@@ -4,12 +4,11 @@ namespace BankFeeds.Seed;
 
 static class CopperbeechFiles
 {
-    const decimal Opening = 3_000m;
     static readonly DateOnly ExportedTwice = new(2026, 3, 1);
 
     public static IEnumerable<SeedFile> From(IReadOnlyList<LedgerRow> rows)
     {
-        var lines = Balances.Running(rows, Opening).Select(Line).ToList();
+        var lines = Balances.Running(rows, Openings.Copperbeech).Select(Line).ToList();
         foreach (var month in SeedYear.Months())
         {
             var file = StatementWriter.File(Ledger.CopperbeechSuppliers, Copperbeech.V1, SeedYear.MonthOf(month), lines);

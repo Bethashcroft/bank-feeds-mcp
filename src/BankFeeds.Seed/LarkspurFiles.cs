@@ -4,13 +4,12 @@ namespace BankFeeds.Seed;
 
 static class LarkspurFiles
 {
-    const decimal Opening = 15_000m;
     static readonly DateOnly NewFormatMonth = new(2026, 7, 1);
     static readonly DateOnly NewFormatReachesBackTo = new(2026, 6, 28);
 
     public static IEnumerable<SeedFile> From(IReadOnlyList<LedgerRow> rows)
     {
-        var balanced = Balances.Running(rows, Opening);
+        var balanced = Balances.Running(rows, Openings.Larkspur);
         return SeedYear.Months().Select(month => month < NewFormatMonth
             ? StatementWriter.File(Ledger.LarkspurCurrent, Larkspur.V1, SeedYear.MonthOf(month), balanced.Select(V1Line))
             : StatementWriter.File(Ledger.LarkspurCurrent, Larkspur.V2, V2Period(month), balanced.Select(V2Line)));

@@ -22,11 +22,14 @@ static class SetupFiles
 
     public static SeedFile Accounts() => new("accounts.csv", CsvText.File(
     [
-        CsvText.Line("id", "bank"),
-        CsvText.Line(Ledger.CopperbeechSuppliers, Copperbeech.V1.Bank),
-        CsvText.Line(Ledger.HarbourlineTakings, Harbourline.V1.Bank),
-        CsvText.Line(Ledger.LarkspurCurrent, Larkspur.V1.Bank),
+        CsvText.Line("id", "bank", "opening_balance", "opening_date"),
+        Account(Ledger.CopperbeechSuppliers, Copperbeech.V1.Bank, Openings.Copperbeech),
+        Account(Ledger.HarbourlineTakings, Harbourline.V1.Bank, Openings.Harbourline),
+        Account(Ledger.LarkspurCurrent, Larkspur.V1.Bank, Openings.Larkspur),
     ]));
+
+    static string Account(string id, string bank, decimal opening) =>
+        CsvText.Line(id, bank, Formats.Plain(opening), Formats.Day(SeedYear.First, "yyyy-MM-dd"));
 
     public static SeedFile ExchangeRates() => new("exchange_rates.csv", CsvText.File(
     [

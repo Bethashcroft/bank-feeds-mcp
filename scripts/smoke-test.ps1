@@ -10,6 +10,8 @@ select concat_ws(', ',
     (select 'late sale on ' || booked_on from transactions where booked_at = '2026-03-31T23:30:00Z'))
 "@
 
+$november = "30 Nov 2026      36,444.91     13,637.76     27,085.91     22,996.76"
+
 function Invoke-Compose {
     docker compose @project @args
     if ($LASTEXITCODE -ne 0) { throw "docker compose $args failed with exit code $LASTEXITCODE" }
@@ -17,6 +19,8 @@ function Invoke-Compose {
 
 function Start-Everything {
     Invoke-Compose up --build --exit-code-from loader
+    $printed = Invoke-Compose logs --no-log-prefix loader
+    if ($printed -notcontains $november) { throw "The loader did not print: $november" }
 }
 
 function Assert-Summary($expected) {

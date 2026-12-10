@@ -9,6 +9,6 @@ public class MigratorTests(PostgresServer server)
 
         await Migrator.Run(db);
 
-        Assert.Equal(["0001_create_tables.sql", "0002_quarantine.sql", "0003_duplicates.sql", "0004_formats.sql", "0005_booked_at.sql", "0006_exchange_rates.sql"], await Migrator.Applied(db));
+        Assert.Equal(["0001_create_tables.sql", "0002_quarantine.sql", "0003_duplicates.sql", "0004_formats.sql", "0005_booked_at.sql", "0006_exchange_rates.sql", "0007_opening_balances.sql", "0008_gap_dates.sql"], await Migrator.Applied(db));
     }
 }

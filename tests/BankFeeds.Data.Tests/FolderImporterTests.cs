@@ -132,12 +132,42 @@ public class FolderImporterTests(PostgresServer server)
         statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
         await FolderImporter.Import(db, statements.Folder);
         statements.AddFixture("copperbeech-suppliers", "2026-04.csv", "2026-04.csv");
-        File.WriteAllText(statements.AccountsPath, "id,bank\ncopperbeech-suppliers,Copperbeech Bank\nlarkspur-current,Copperbeech Bank\n");
+        File.WriteAllText(statements.AccountsPath, "id,bank,opening_balance,opening_date\ncopperbeech-suppliers,Copperbeech Bank,0.00,2026-01-01\nlarkspur-current,Copperbeech Bank,0.00,2026-01-01\n");
 
         var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
 
         Assert.Equal("accounts.csv says larkspur-current is a Copperbeech Bank account, but it was first loaded as a Larkspur Bank account.", error.Message);
         Assert.Equal(["larkspur-current"], (await ImportLog.All(db)).Select(record => record.AccountId));
+    }
+
+    [Theory]
+    [InlineData("10.00,2026-01-01", "accounts.csv says larkspur-current had 10.00 on 2026-01-01, but it was first loaded with 0.00 on 2026-01-01.")]
+    [InlineData("0.00,2025-12-01", "accounts.csv says larkspur-current had 0.00 on 2025-12-01, but it was first loaded with 0.00 on 2026-01-01.")]
+    public async Task Imports_nothing_when_an_opening_balance_has_changed_since_it_was_first_loaded(string opening, string problem)
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.AddFixture("larkspur-current", "2026-04.csv", "2026-04.csv");
+        await FolderImporter.Import(db, statements.Folder);
+        File.WriteAllText(statements.AccountsPath, $"id,bank,opening_balance,opening_date\nlarkspur-current,Larkspur Bank,{opening}\n");
+
+        var error = await Assert.ThrowsAsync<SetupException>(() => FolderImporter.Import(db, statements.Folder));
+
+        Assert.Equal(problem, error.Message);
+        Assert.Single(await ImportLog.All(db));
+    }
+
+    [Fact]
+    public async Task Quarantines_a_row_from_before_the_opening_balance()
+    {
+        await using var db = await server.NewDatabase();
+        using var statements = new TempStatements();
+        statements.Add("larkspur-current", "2026-01.csv", "Date,Description,Amount,Balance\n31/12/2025,COFFEE,-4.20,0.00\n01/01/2026,COFFEE,-4.20,-4.20\n"u8.ToArray());
+
+        await FolderImporter.Import(db, statements.Folder);
+
+        Assert.Equal([new ImportRecord("larkspur-current", "2026-01.csv", "larkspur-v1", "loaded", 2, 1, 0, 1, null)], await ImportLog.All(db));
+        Assert.Equal("The row is from 2025-12-31, before the opening balance on 2026-01-01.", Assert.Single(await QuarantineStore.All(db)).Reason);
     }
 
     [Fact]

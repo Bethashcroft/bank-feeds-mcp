@@ -1,4 +1,5 @@
 using System.Globalization;
+using BankFeeds.Core.Accounts;
 using BankFeeds.Core.Definitions;
 using BankFeeds.Core.Statements;
 using BankFeeds.Seed;
@@ -42,6 +43,21 @@ public class SeedTests(PostgresServer server)
 
         Assert.All(seed.Files(), file => Assert.DoesNotContain("\r", file.OneCharPerByte, StringComparison.Ordinal));
         Assert.All(seed.Files(), file => Assert.DoesNotContain("ï»¿", file.OneCharPerByte, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Opens_each_account_with_the_balance_its_first_statement_starts_from()
+    {
+        using var seed = new SeedFolder();
+
+        var accounts = AccountsFile.Load(seed.Path).ToDictionary(account => account.Id);
+
+        Assert.All(accounts.Values, account => Assert.Equal(new DateOnly(2025, 12, 1), account.OpeningDate));
+        Assert.Equal(15_000m, accounts[Ledger.LarkspurCurrent].OpeningBalance);
+        Assert.Equal("01/12/2025,STANDING ORDER TO ASHGROVE ESTATES,-2400.00,12600.00", FirstRow(seed, Ledger.LarkspurCurrent));
+        Assert.Equal(3_000m, accounts[Ledger.CopperbeechSuppliers].OpeningBalance);
+        Assert.Equal("02 Dec 2025,TRANSFER FROM LARKSPUR,\"£6,500.00\",,\"£9,500.00\"", FirstRow(seed, Ledger.CopperbeechSuppliers));
+        Assert.Equal(0m, accounts[Ledger.HarbourlineTakings].OpeningBalance);
     }
 
     [Fact]
@@ -110,7 +126,7 @@ public class SeedTests(PostgresServer server)
         var netByMonth = Ledger.AccountIds
             .SelectMany(account => Hollowmere.Year().For(account))
             .Where(row => row.Currency == "GBP")
-            .GroupBy(row => Currency.MonthOf(row.Date))
+            .GroupBy(row => Month.Of(row.Date))
             .OrderBy(month => month.Key)
             .Select(month => month.Sum(row => row.Amount))
             .ToList();
@@ -137,6 +153,8 @@ public class SeedTests(PostgresServer server)
 
         Assert.Equal((new DateOnly(2026, 11, 19), -7_450m), (bought.Date, bought.Amount));
     }
+
+    static string FirstRow(SeedFolder seed, string account) => File.ReadLines(Path.Combine(seed.Path, account, "2025-12.csv")).ElementAt(1);
 
     static SeedFolder SeededUnder(string culture)
     {

@@ -7,8 +7,8 @@ namespace BankFeeds.Data;
 public static class ImportLog
 {
     const string StartSql = """
-        insert into imports (account_id, file_name, file_sha256, format, status)
-        values (@accountId, @Name, @Sha256, @format, 'started')
+        insert into imports (account_id, file_name, file_sha256, format, first_day, last_day, status)
+        values (@accountId, @Name, @Sha256, @Format, @FirstDay, @LastDay, 'started')
         returning id
         """;
 
@@ -37,8 +37,8 @@ public static class ImportLog
     public static Task<string?> LoadedAs(NpgsqlConnection connection, string accountId, string sha256) =>
         connection.QuerySingleOrDefaultAsync<string?>(LoadedAsSql, new { accountId, sha256 });
 
-    public static Task<long> Start(NpgsqlConnection connection, string accountId, StatementFile file, string? format) =>
-        connection.ExecuteScalarAsync<long>(StartSql, new { accountId, file.Name, file.Sha256, format });
+    public static Task<long> Start(NpgsqlConnection connection, string accountId, StatementFile file, Statement statement) =>
+        connection.ExecuteScalarAsync<long>(StartSql, new { accountId, file.Name, file.Sha256, Format = statement.Format?.Name, statement.FirstDay, statement.LastDay });
 
     public static Task Finish(NpgsqlConnection connection, long importId, ImportRecord record) =>
         connection.ExecuteAsync(FinishSql, new

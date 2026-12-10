@@ -28,6 +28,12 @@ public sealed class Statement
 
     public int RowsRead => rows.Count;
 
+    public DateOnly? FirstDay => Days.Min();
+
+    public DateOnly? LastDay => Days.Max();
+
+    IEnumerable<DateOnly?> Days => rows.Select(row => row.Transaction?.BookedOn ?? row.Quarantined?.BookedOn);
+
     public static Statement Rejected(string reason) => new(null, [], reason);
 
     public Statement ForAccount(Account account) =>
@@ -35,9 +41,16 @@ public sealed class Statement
             ? new(Format, [], $"This is a {Format.Bank} statement, but {account.Id} is a {account.Bank} account.")
             : this;
 
+    public Statement Since(DateOnly openingDate) => new(Format, [.. rows.Select(row => Since(row, openingDate))], Rejection);
+
     public Statement InPounds(ExchangeRates rates) => new(Format, [.. rows.Select(row => InPounds(row, rates))], Rejection);
 
     internal static Statement From(StatementFormat format, IReadOnlyList<RowResult> rows) => new(format, rows, null);
+
+    static RowResult Since(RowResult row, DateOnly openingDate) =>
+        row.Transaction is { } transaction && transaction.BookedOn < openingDate
+            ? RowResult.Bad(transaction.LineNumber, row.RawLine, $"The row is from {Day(transaction.BookedOn)}, before the opening balance on {Day(openingDate)}.", transaction.BookedOn)
+            : row;
 
     static RowResult InPounds(RowResult row, ExchangeRates rates)
     {
@@ -45,9 +58,11 @@ public sealed class Statement
             return row;
         return Currency.ToGbp(transaction, rates) is { } gbp
             ? RowResult.Good(transaction with { AmountGbp = gbp }, row.RawLine)
-            : RowResult.Bad(transaction.LineNumber, row.RawLine, $"There is no {transaction.Currency} rate for {MonthOf(transaction)}.");
+            : RowResult.Bad(transaction.LineNumber, row.RawLine, $"There is no {transaction.Currency} rate for {MonthOf(transaction)}.", transaction.BookedOn);
     }
 
+    static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     static string MonthOf(BankTransaction row) =>
-        Currency.MonthOf(row.BookedOn).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        Month.Of(row.BookedOn).ToString("yyyy-MM", CultureInfo.InvariantCulture);
 }
