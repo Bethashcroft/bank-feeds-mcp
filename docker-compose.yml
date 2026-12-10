@@ -1,0 +1,31 @@
+name: bank-feeds
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: bankfeeds
+      POSTGRES_USER: bankfeeds
+      POSTGRES_PASSWORD: local-only
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "bankfeeds", "--dbname", "bankfeeds"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  loader:
+    build: .
+    environment:
+      BANKFEEDS_DB: Host=db;Database=bankfeeds;Username=bankfeeds;Password=local-only;GSS Encryption Mode=Disable
+    volumes:
+      - statements:/statements
+    command: ["sh", "-c", "dotnet seed/BankFeeds.Seed.dll /statements && dotnet import/BankFeeds.Import.dll /statements"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  database:
+  statements:

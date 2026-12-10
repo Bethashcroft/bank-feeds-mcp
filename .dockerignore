@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+.vs
+.vscode
+.idea
+**/bin
+**/obj
+**/TestResults
+data
+tests

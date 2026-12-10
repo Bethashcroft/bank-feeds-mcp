@@ -29,3 +29,12 @@ jobs:
       - name: Fail on deprecated packages
         shell: pwsh
         run: ./scripts/check-deprecated.ps1
+
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start everything with Docker Compose, twice
+        shell: pwsh
+        run: ./scripts/smoke-test.ps1
