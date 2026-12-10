@@ -1,4 +1,3 @@
-using System.Globalization;
 using BankFeeds.Core.Definitions;
 using BankFeeds.Core.Reports;
 using ModelContextProtocol;
@@ -21,32 +20,17 @@ public sealed record CashFlowAnswer(
         var all = ledger.CashFlow;
         if (all.Count == 0)
             throw new McpException(CashFlowTable.NothingToShow);
-        List<CashFlowMonth> months = [.. all.Where(asked.Includes)];
+        var (first, last) = (all[0].Month, all[^1].Month);
+        List<CashFlowMonth> months = [.. all.Where(month => asked.Includes(month.Month))];
         if (months.Count == 0)
-            throw new McpException($"There is no cash flow for those months. The figures run from {Name(all[0].Month)} to {Name(all[^1].Month)}.");
+            throw Notes.NothingThen(first, last);
         return new CashFlowAnswer(
             Currency: Core.Definitions.Currency.Reporting,
             From: months[0].Month,
             To: Month.EndOf(months[^1].Month),
             Total: CashFigures.Over(months),
             Months: [.. months.Select(month => new MonthOfCash(Month.EndOf(month.Month), month.Figures))],
-            Warnings: [.. CashFlowWarnings.For(months), .. NotLoaded(asked, all), .. NotFinished(months[^1], ledger.LatestDate)],
+            Warnings: [.. CashFlowWarnings.For(months), .. Notes.NotLoaded(asked, first, last), .. Notes.NotFinished(months[^1].Month, ledger.LatestDate)],
             Dates: ledger.Periods);
     }
-
-    static IEnumerable<string> NotLoaded(MonthRange asked, IReadOnlyList<CashFlowMonth> all)
-    {
-        if (asked.From < all[0].Month)
-            yield return $"There are no figures before {Name(all[0].Month)}.";
-        if (asked.To > all[^1].Month)
-            yield return $"There are no figures after {Name(all[^1].Month)}.";
-    }
-
-    static IEnumerable<string> NotFinished(CashFlowMonth last, DateOnly? latestDate)
-    {
-        if (latestDate < Month.EndOf(last.Month))
-            yield return string.Create(CultureInfo.InvariantCulture, $"The latest transaction loaded is dated {latestDate:dd MMM yyyy}, so {Name(last.Month)} may not be complete.");
-    }
-
-    static string Name(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 }

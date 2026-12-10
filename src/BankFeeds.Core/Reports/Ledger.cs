@@ -11,8 +11,12 @@ public sealed record Ledger(IReadOnlyList<Account> Accounts, IReadOnlyList<Booki
 
     public Periods? Periods => LatestDate is { } latest ? Definitions.Periods.AsOf(latest) : null;
 
-    public IEnumerable<string> MissingTransactions =>
-        Reports.MissingTransactions.Each(Accounts, Bookings, Reports.CashFlow.LastDay(Bookings, Gaps)).Select(missing => missing.Warning);
+    public IEnumerable<string> MissingTransactions => Missing.Select(missing => missing.Warning);
+
+    internal IReadOnlyList<MissingTransactions> Missing => Reports.MissingTransactions.Each(Accounts, Bookings, Reports.CashFlow.LastDay(Bookings, Gaps));
 
     public IReadOnlyList<CashFlowMonth> CashFlow => Reports.CashFlow.ByMonth(Accounts, Bookings, Gaps);
+
+    public IReadOnlyList<string> WarningsIn(Period period) =>
+        [.. Reports.MissingTransactions.WarningsFor(period, Missing), .. DataGap.WarningsFor(period, Gaps)];
 }

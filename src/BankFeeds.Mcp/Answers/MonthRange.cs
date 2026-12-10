@@ -1,5 +1,5 @@
 using System.Globalization;
-using BankFeeds.Core.Reports;
+using BankFeeds.Core.Definitions;
 using ModelContextProtocol;
 
 namespace BankFeeds.Mcp.Answers;
@@ -14,9 +14,14 @@ public sealed record MonthRange(DateOnly? From, DateOnly? To)
         return range.From > range.To ? throw new McpException($"from ({from}) is after to ({to}).") : range;
     }
 
-    public bool Includes(CashFlowMonth month) => !(month.Month < From) && !(month.Month > To);
+    public bool Includes(DateOnly month) => !(month < From) && !(month > To);
 
-    static DateOnly? ReadMonth(string name, string? text)
+    public Period? Within(DateOnly firstMonth, DateOnly lastMonth) =>
+        From > lastMonth || To < firstMonth
+            ? null
+            : new Period(From > firstMonth ? From.Value : firstMonth, Month.EndOf(To < lastMonth ? To.Value : lastMonth));
+
+    public static DateOnly? ReadMonth(string name, string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;

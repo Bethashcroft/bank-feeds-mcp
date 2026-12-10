@@ -60,6 +60,68 @@ public class AnswerTests
         Assert.Equal(new DateOnly(2026, 3, 1), answer.From);
     }
 
+    [Fact]
+    public void Has_no_signals_or_transactions_to_give_before_anything_is_loaded()
+    {
+        Assert.Equal(CashFlowTable.NothingToShow, Assert.Throws<McpException>(() => SignalsAnswer.For(NothingLoaded, null)).Message);
+        Assert.Equal("No transactions are loaded.", Assert.Throws<McpException>(() => TransactionsAnswer.For(NothingLoaded, MonthRange.Parse(null, null), null)).Message);
+    }
+
+    [Theory]
+    [InlineData("2026-05", true)]
+    [InlineData("2026-07", false)]
+    public void Warns_when_there_is_too_little_history_to_judge_a_month(string month, bool warns)
+    {
+        var ledger = NothingLoaded with { Bookings = [.. Enumerable.Range(3, 5).Select(number => Booked($"2026-0{number}-28"))] };
+
+        Assert.Equal(warns, SignalsAnswer.For(ledger, MonthRange.ReadMonth("month", month)).Warnings.Any(warning => warning.Contains("could be missed")));
+    }
+
+    [Fact]
+    public void Keeps_transactions_and_their_warnings_to_the_months_asked_for()
+    {
+        var ledger = new Ledger(
+            [Current, Current with { Id = "suppliers" }],
+            [Booked("2026-03-31"), Booked("2026-04-30"), Booked("2026-05-31"), Booked("2026-03-31") with { AccountId = "suppliers" }],
+            [new DataGap("current/2026-04.csv", false, new DateOnly(2026, 4, 2), new DateOnly(2026, 4, 2)), new DataGap("current/2026-05.csv", false, new DateOnly(2026, 5, 2), new DateOnly(2026, 5, 2))]);
+
+        var answer = TransactionsAnswer.For(ledger, MonthRange.Parse("2026-04", "2026-04"), null);
+
+        Assert.Equal(new DateOnly(2026, 4, 30), Assert.Single(answer.Transactions).Date);
+        Assert.Equal(["No transactions are loaded for suppliers in April 2026.", "1 row was held back from current/2026-04.csv."], answer.Warnings);
+    }
+
+    [Fact]
+    public void Warns_when_a_listed_transfer_counts_as_spending()
+    {
+        var ledger = NothingLoaded with { Bookings = [Booked("2026-03-31"), Booked("2026-03-31") with { Amount = -5m, AmountGbp = -5m, Description = "TRANSFER TO SAVINGS" }] };
+
+        Assert.Equal(
+            ["\"TRANSFER TO SAVINGS\" on 2026-03-31 looks like a transfer, but its other side was not found, so it counts as spending."],
+            TransactionsAnswer.For(ledger, MonthRange.Parse(null, null), null).Warnings);
+        Assert.Empty(TransactionsAnswer.For(ledger, MonthRange.Parse(null, null), "oakfield").Warnings);
+    }
+
+    [Fact]
+    public void Says_which_of_the_months_asked_for_have_transactions()
+    {
+        var ledger = NothingLoaded with { Bookings = [Booked("2026-03-31"), Booked("2026-04-30")] };
+
+        var answer = TransactionsAnswer.For(ledger, MonthRange.Parse("2026-01", "2026-12"), null);
+
+        Assert.Equal((new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 30), 2), (answer.From, answer.To, answer.Found));
+        Assert.Equal(["There are no figures before March 2026.", "There are no figures after April 2026."], answer.Warnings);
+    }
+
+    [Fact]
+    public void Says_when_no_transaction_has_that_name()
+    {
+        var answer = TransactionsAnswer.For(NothingLoaded with { Bookings = [Booked("2026-03-31")] }, MonthRange.Parse(null, null), "oakfeild");
+
+        Assert.Equal(0, answer.Found);
+        Assert.Equal(["No transaction in these months has \"oakfeild\" in its name or description."], answer.Warnings);
+    }
+
     [Theory]
     [InlineData(100, 100, 0)]
     [InlineData(101, 100, 1)]

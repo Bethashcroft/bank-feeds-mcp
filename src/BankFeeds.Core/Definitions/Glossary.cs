@@ -19,5 +19,16 @@ public static class Glossary
         new("this month and last quarter", "Both are counted from the date of the latest transaction loaded, not from today. This month is the calendar month that date falls in. Last quarter is the calendar quarter before the one it falls in."),
         new("held-back row", "A line in a statement that could not be used, such as one with an impossible date. It is kept with a reason and is not in any figure."),
         new("duplicate", "A transaction that was already loaded from another file. It is counted once."),
+        new("customer or supplier name", "The description on the statement without the type of payment or the invoice, batch or reference number, so that one customer is not counted as several."),
+        new("cash falling", $"Cash has dropped by {SignalLimits.CashFallPercent}% or more over an unbroken run of months in which more was paid out than came in, or by any amount if there was no cash to begin with."),
+        new("late payment", $"""
+            A customer whose last {SignalLimits.RegularPayments} payments were each {SignalLimits.FewestDaysBetweenPayments} to {SignalLimits.MostDaysBetweenPayments} days apart
+            has not paid again within {SignalLimits.MostDaysLate} days of the usual date. It is reported in the month it becomes late,
+            and only if transactions are loaded for that account for the whole time.
+            """.ReplaceLineEndings(" ")),
+        new("new large supplier", $"""
+            A supplier paid for the first time, with payments that month worth at least {SignalLimits.LargeSupplierPercent}% of average monthly spending
+            over the {SignalLimits.MonthsOfHistory} months before. Anyone who has paid the business before is not new, so a refund to a customer does not count. It is not judged without {SignalLimits.MonthsOfHistory} full months of history.
+            """.ReplaceLineEndings(" ")),
     ];
 }

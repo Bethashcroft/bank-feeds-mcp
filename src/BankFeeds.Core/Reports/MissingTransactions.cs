@@ -10,6 +10,9 @@ public sealed record MissingTransactions(string AccountId, DateOnly? Month)
         ? string.Create(CultureInfo.InvariantCulture, $"No transactions are loaded for {AccountId} in {month:MMMM yyyy}.")
         : $"No transactions are loaded for {AccountId}, so only its opening balance is counted.";
 
+    public static IEnumerable<string> WarningsFor(Period period, IReadOnlyList<MissingTransactions> missing) =>
+        missing.Where(transactions => transactions.Month is not { } month || period.Includes(month)).Select(transactions => transactions.Warning);
+
     public static IReadOnlyList<MissingTransactions> Each(IReadOnlyList<Account> accounts, IReadOnlyList<Booking> bookings, DateOnly? lastDay) =>
         [.. accounts.SelectMany(account => For(account, [.. bookings.Where(booking => booking.AccountId == account.Id)], lastDay))];
 
