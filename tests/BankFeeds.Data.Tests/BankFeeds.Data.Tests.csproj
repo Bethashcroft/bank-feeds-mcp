@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BankFeeds.Data\BankFeeds.Data.csproj" />
+    <ProjectReference Include="..\..\src\BankFeeds.Seed\BankFeeds.Seed.csproj" />
   </ItemGroup>
 
   <ItemGroup>
