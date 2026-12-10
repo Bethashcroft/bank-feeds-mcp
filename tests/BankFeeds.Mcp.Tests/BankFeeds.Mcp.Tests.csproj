@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BankFeeds.Mcp\BankFeeds.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\BankFeeds.Seed\BankFeeds.Seed.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\BankFeeds.Data.Tests\PostgresServer.cs" Link="PostgresServer.cs" />
+    <Compile Include="..\BankFeeds.Data.Tests\SeedFolder.cs" Link="SeedFolder.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,3 +1,4 @@
+using BankFeeds.Core.Reports;
 using Npgsql;
 
 namespace BankFeeds.Data.Tests;
@@ -102,27 +103,27 @@ public class CashFlowReaderTests(PostgresServer server)
     public async Task Warns_in_the_month_of_a_held_back_row_when_its_date_can_be_read()
     {
         await using var db = await server.NewDatabase();
-        using var statements = OnlyLarkspur();
+        using var statements = OnlyLarkspur(opened: "2026-03-01");
         Add(statements, "spring.csv", "03/03/2026,COFFEE,-4.20,-4.20\n03/04/2026,COFFEE,N/A,-4.20\n03/05/2026,COFFEE,-4.20,-8.40");
         await FolderImporter.Import(db, statements.Folder);
 
         var months = await CashFlowReader.ByMonth(db);
 
-        Assert.Equal([0, 0, 0, 1, 0], months.Select(month => month.Warnings.Count));
+        Assert.Equal([0, 1, 0], months.Select(HeldBack));
     }
 
     [Fact]
     public async Task Warns_in_the_months_its_file_covers_when_a_held_back_rows_date_cannot_be_read()
     {
         await using var db = await server.NewDatabase();
-        using var statements = OnlyLarkspur();
+        using var statements = OnlyLarkspur(opened: "2026-03-01");
         Add(statements, "a.csv", "03/03/2026,COFFEE,-4.20,-4.20\n03/04/2026,TEA,-2.00,-6.20");
         Add(statements, "b.csv", "03/04/2026,TEA,-2.00,-6.20\n31/04/2026,COFFEE,-4.20,-10.40");
         await FolderImporter.Import(db, statements.Folder);
 
         var months = await CashFlowReader.ByMonth(db);
 
-        Assert.Equal([0, 0, 0, 1], months.Select(month => month.Warnings.Count));
+        Assert.Equal([0, 1], months.Select(HeldBack));
     }
 
     [Fact]
@@ -193,6 +194,8 @@ public class CashFlowReaderTests(PostgresServer server)
         await FolderImporter.Import(db, statements.Folder);
         return (await CashFlowReader.ByMonth(db))[^1].Warnings;
     }
+
+    static int HeldBack(CashFlowMonth month) => month.Warnings.Count(warning => warning.Contains("held back"));
 
     static string LastRow(SeedFolder seed, string account) => File.ReadLines(Path.Combine(seed.Path, account, "2026-11.csv")).Last();
 }

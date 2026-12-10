@@ -19,12 +19,29 @@ services:
     build: .
     environment:
       BANKFEEDS_DB: Host=db;Database=bankfeeds;Username=bankfeeds;Password=local-only;GSS Encryption Mode=Disable
+      BANKFEEDS_READER_PASSWORD: local-only-reader
     volumes:
       - statements:/statements
     command: ["sh", "-c", "dotnet seed/BankFeeds.Seed.dll /statements && dotnet import/BankFeeds.Import.dll /statements"]
     depends_on:
       db:
         condition: service_healthy
+
+  mcp:
+    build: .
+    environment:
+      BANKFEEDS_DB: Host=db;Database=bankfeeds;Username=bankfeeds_reader;Password=local-only-reader;GSS Encryption Mode=Disable
+    ports:
+      - "127.0.0.1:5080:8080"
+    command: ["dotnet", "mcp/BankFeeds.Mcp.dll"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      loader:
+        condition: service_completed_successfully
 
 volumes:
   database:

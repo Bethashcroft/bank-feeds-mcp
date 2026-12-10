@@ -18,6 +18,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 await using var db = NpgsqlDataSource.Create(connectionString);
 await Migrator.Run(db);
+if (Environment.GetEnvironmentVariable("BANKFEEDS_READER_PASSWORD") is { Length: > 0 } readerPassword)
+    await ReaderRole.Allow(db, readerPassword);
 try
 {
     foreach (var record in await FolderImporter.Import(db, args[0]))

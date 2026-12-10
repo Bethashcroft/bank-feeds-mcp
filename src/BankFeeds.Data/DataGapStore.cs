@@ -6,8 +6,7 @@ namespace BankFeeds.Data;
 
 static class DataGapStore
 {
-    const string UnreadableFilesSql = """
-        select rejected.account_id || '/' || rejected.file_name as File, true as WholeFile, accounts.opening_date as "From", null::date as "To"
+    const string StillUnreadable = """
         from imports as rejected
         join accounts on accounts.id = rejected.account_id
         where rejected.status = 'rejected' and not exists (
@@ -17,6 +16,16 @@ static class DataGapStore
                    or (later.account_id = rejected.account_id and later.file_name = rejected.file_name)))
         group by rejected.account_id, rejected.file_name, accounts.opening_date
         order by min(rejected.id)
+        """;
+
+    const string UnreadableGapsSql = $"""
+        select rejected.account_id || '/' || rejected.file_name as File, true as WholeFile, accounts.opening_date as "From", null::date as "To"
+        {StillUnreadable}
+        """;
+
+    const string UnreadableFilesSql = $"""
+        select rejected.account_id || '/' || rejected.file_name as File, (array_agg(rejected.reason order by rejected.id desc))[1] as Reason
+        {StillUnreadable}
         """;
 
     const string HeldBackRowsSql = """
@@ -32,7 +41,10 @@ static class DataGapStore
 
     public static async Task<IReadOnlyList<DataGap>> All(NpgsqlConnection connection) =>
     [
-        .. await connection.QueryAsync<DataGap>(UnreadableFilesSql),
+        .. await connection.QueryAsync<DataGap>(UnreadableGapsSql),
         .. await connection.QueryAsync<DataGap>(HeldBackRowsSql),
     ];
+
+    public static async Task<IReadOnlyList<UnreadableFile>> UnreadableFiles(NpgsqlConnection connection) =>
+        [.. await connection.QueryAsync<UnreadableFile>(UnreadableFilesSql)];
 }

@@ -28,7 +28,7 @@ public class CashFlowTests
 
         Assert.Equal([(March, 1200m, 300m, 120.50m, 1379.50m), (April, 1379.50m, 80m, 30m, 1429.50m)], Figures(months));
         Assert.Equal([179.50m, 50m], months.Select(month => month.Net));
-        Assert.All(months, month => Assert.Empty(month.Warnings));
+        Assert.Equal([[], ["No transactions are loaded for suppliers in April 2026."]], months.Select(month => month.Warnings));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class CashFlowTests
         var months = CashFlow.ByMonth([Current], [Booked("current", "2026-03-05", 1m, "OAKFIELD CAFES")], [HeldBack("current/2026-04.csv", "2026-04-02", "2026-04-02")]);
 
         Assert.Equal([March, April], months.Select(month => month.Month));
-        Assert.Equal(["1 row was held back from current/2026-04.csv."], months[1].Warnings);
+        Assert.Equal(["No transactions are loaded for current in April 2026.", "1 row was held back from current/2026-04.csv."], months[1].Warnings);
     }
 
     [Fact]
@@ -154,6 +154,43 @@ public class CashFlowTests
 
         Assert.Equal(1200m, months[0].Opening);
         Assert.All(months, month => Assert.Equal(["No transactions are loaded for suppliers, so only its opening balance is counted."], month.Warnings));
+    }
+
+    [Fact]
+    public void Warns_in_a_month_when_one_account_has_no_transactions()
+    {
+        var months = CashFlow.ByMonth([Current, Suppliers],
+            [.. OneBookingEachMonth(), Booked("suppliers", "2026-03-09", -5m, "PACKRIGHT PACKAGING"), Booked("suppliers", "2026-05-09", -5m, "PACKRIGHT PACKAGING")], []);
+
+        Assert.Equal([[], ["No transactions are loaded for suppliers in April 2026."], []], months.Select(month => month.Warnings));
+        Assert.Equal([false, false, true], months.Select(month => month.CarriesEarlierGaps));
+    }
+
+    [Fact]
+    public void Warns_in_every_month_after_one_accounts_statements_stop()
+    {
+        var months = CashFlow.ByMonth([Current, Suppliers], [.. OneBookingEachMonth(), Booked("suppliers", "2026-03-09", -5m, "PACKRIGHT PACKAGING")], []);
+
+        Assert.Equal([0, 1, 1], months.Select(month => month.Warnings.Count));
+    }
+
+    [Fact]
+    public void Says_cash_carries_over_a_month_with_no_transactions_from_before_the_first_month_shown()
+    {
+        var months = CashFlow.ByMonth(
+            [Current with { OpeningDate = new DateOnly(2026, 1, 15) }, Suppliers],
+            [.. OneBookingEachMonth(), Booked("suppliers", "2026-03-09", -5m, "PACKRIGHT PACKAGING")], []);
+
+        Assert.True(months[0].CarriesEarlierGaps);
+        Assert.Empty(months[0].Warnings);
+    }
+
+    [Fact]
+    public void Does_not_expect_transactions_in_the_part_month_an_account_opens_in()
+    {
+        var months = CashFlow.ByMonth([Current with { OpeningDate = new DateOnly(2026, 3, 31) }], [Booked("current", "2026-04-05", 1m, "OAKFIELD CAFES")], []);
+
+        Assert.False(Assert.Single(months).CarriesEarlierGaps);
     }
 
     static DataGap HeldBack(string file, string from, string to) => new(file, false, DateOnly.Parse(from), DateOnly.Parse(to));

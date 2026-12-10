@@ -4,7 +4,9 @@ public sealed record CashFlowMonth(DateOnly Month, decimal Opening, decimal Inco
 {
     public bool CarriesEarlierGaps { get; init; }
 
-    public decimal Net => Income - Spending;
+    public CashFigures Figures => new(Opening, Income, Spending);
 
-    public decimal Closing => Opening + Net;
+    public decimal Net => Figures.Net;
+
+    public decimal Closing => Figures.Closing;
 }

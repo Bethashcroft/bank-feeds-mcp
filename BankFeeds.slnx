@@ -3,10 +3,12 @@
     <Project Path="src/BankFeeds.Core/BankFeeds.Core.csproj" />
     <Project Path="src/BankFeeds.Data/BankFeeds.Data.csproj" />
     <Project Path="src/BankFeeds.Import/BankFeeds.Import.csproj" />
+    <Project Path="src/BankFeeds.Mcp/BankFeeds.Mcp.csproj" />
     <Project Path="src/BankFeeds.Seed/BankFeeds.Seed.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BankFeeds.Core.Tests/BankFeeds.Core.Tests.csproj" />
     <Project Path="tests/BankFeeds.Data.Tests/BankFeeds.Data.Tests.csproj" />
+    <Project Path="tests/BankFeeds.Mcp.Tests/BankFeeds.Mcp.Tests.csproj" />
   </Folder>
 </Solution>

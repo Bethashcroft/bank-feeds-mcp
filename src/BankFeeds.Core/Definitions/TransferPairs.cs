@@ -4,7 +4,7 @@ namespace BankFeeds.Core.Definitions;
 
 public sealed partial class TransferPairs
 {
-    const int MostDaysApart = 2;
+    public const int MostDaysApart = 2;
 
     readonly IReadOnlyList<Booking> bookings;
     readonly List<int> arrivals;
@@ -18,11 +18,7 @@ public sealed partial class TransferPairs
             FindArrivalFor(departure, []);
     }
 
-    public static IReadOnlySet<int> Positions(IReadOnlyList<Booking> bookings)
-    {
-        var pairs = new TransferPairs(bookings).departureOf;
-        return new HashSet<int>([.. pairs.Keys, .. pairs.Values]);
-    }
+    public static IReadOnlyDictionary<int, int> DepartureOfEachArrival(IReadOnlyList<Booking> bookings) => new TransferPairs(bookings).departureOf;
 
     public static bool LooksLikeOne(Booking booking) => TransferWord().IsMatch(booking.Description);
 
