@@ -6,6 +6,10 @@ This takes messy statements from three banks, cleans them into one Postgres data
 
 Ask "Anything worrying this month?" and Claude finds cash down 48% in three months, a regular customer whose payment hasn't arrived, and a first payment of £7,450 to a new supplier.
 
+**[See it live](https://bethashcroft.github.io/bank-feeds-mcp/)**: pick a month and see what changed. There's nothing to install, and you don't need Claude.
+
+[![The live page: a chart of the bakery's cash, rising from December to August and falling sharply by November](src/BankFeeds.Mcp/wwwroot/preview.png)](https://bethashcroft.github.io/bank-feeds-mcp/)
+
 <!-- GIF goes here: ![Claude answering "Anything worrying this month?"](docs/claude-demo.gif) -->
 
 ## How it works
@@ -20,6 +24,7 @@ flowchart LR
     held -->|"warnings"| reports
     reports --> server["MCP server<br/>(read-only)"]
     server <--> claude["Claude"]
+    server --> page["Web page"]
 ```
 
 1. **Read.** Every bank writes its statements differently, and one changes its format halfway through the year. The column headings decide which reader is used.
@@ -34,7 +39,7 @@ flowchart LR
 2. **Check.** A row that can't be used is held back with a reason. A payment that's already loaded is skipped.
 3. **Report.** Cash flow by month, in pounds, using one set of definitions.
 4. **Spot changes.** Falling cash, a regular customer paying late, or a new large supplier.
-5. **Answer.** An MCP server gives Claude [six tools](src/BankFeeds.Mcp/BankFeedTools.cs): the accounts, the cash flow, the changes, the payments behind a figure, what's missing, and what each term means.
+5. **Answer.** An MCP server gives Claude [six tools](src/BankFeeds.Mcp/BankFeedTools.cs): the accounts, the cash flow, the changes, the payments behind a figure, what's missing, and what each term means. A [web page](https://bethashcroft.github.io/bank-feeds-mcp/) shows the main answers to anyone without Claude.
 
 ## Try it
 
@@ -46,7 +51,7 @@ cd bank-feeds-mcp
 docker compose up
 ```
 
-When it's running, connect [Claude Code](https://code.claude.com/docs) from another terminal:
+When it's running, open `http://127.0.0.1:5080` to look around. To ask questions, connect [Claude Code](https://code.claude.com/docs) from another terminal:
 
 ```
 claude mcp add --transport http bank-feeds http://127.0.0.1:5080/mcp
@@ -71,9 +76,9 @@ To remove it all afterwards, run `docker compose down --volumes --rmi local` and
 
 ## How it's tested
 
-There are nearly 300 tests. The database ones run against a real Postgres, and the MCP tools are called over HTTP by a real MCP client. One test checks all twelve months of the fake year and fails on a false alarm as well as a missed problem.
+There are more than 300 tests. The database ones run against a real Postgres, and the MCP tools are called over HTTP by a real MCP client. One test checks all twelve months of the fake year and fails on a false alarm as well as a missed problem. Another checks that the web page and Claude are given the same figures.
 
-I also had rules broken on purpose, to check that a test notices. On every push, [GitHub Actions](.github/workflows/ci.yml) runs the tests and, in a separate job, starts everything with Docker twice to check that the second run adds no payments.
+I also had rules broken on purpose, to check that a test notices. On every push, [GitHub Actions](.github/workflows/ci.yml) runs the tests and, in a separate job, starts everything with Docker twice to check that the second run adds no payments. If both pass on the main branch, it publishes the page from the server it just tested.
 
 To run the tests, you need Docker running and the .NET 10 SDK, version 10.0.400 or a later 10.0.4xx:
 

@@ -37,4 +37,26 @@ jobs:
 
       - name: Start everything with Docker Compose, twice
         shell: pwsh
-        run: ./scripts/smoke-test.ps1
+        run: ./scripts/smoke-test.ps1 -SavePageTo page
+
+      - name: Keep the page for publishing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: page
+
+  publish-page:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-and-test, smoke-test]
+    runs-on: ubuntu-latest
+    concurrency: publish-page
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish the page
+        id: publish
+        uses: actions/deploy-pages@v5

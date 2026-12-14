@@ -1,3 +1,4 @@
+using BankFeeds.Mcp.Page;
 using Npgsql;
 
 namespace BankFeeds.Mcp;
@@ -15,7 +16,7 @@ public static class McpApp
 
     public static WebApplication Create(string connectionString, params string[] args)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
         builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
         builder.Services.AllowOnlyLocalHosts();
         builder.Services
@@ -28,6 +29,7 @@ public static class McpApp
             .WithTools<BankFeedTools>();
         var app = builder.Build();
         app.RefuseOtherWebsites();
+        app.ServePage();
         app.MapMcp(Endpoint);
         return app;
     }

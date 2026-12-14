@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Hollowmere Bakery’s year in cash</title>
+  <meta name="description" content="A made-up bakery's year in cash, cleaned up from three made-up banks’ messy statements.">
+  <meta property="og:title" content="Hollowmere Bakery’s year in cash">
+  <meta property="og:description" content="Three banks’ messy statements, cleaned up and checked, with what’s worth a closer look each month. All of the data is fake.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bethashcroft.github.io/bank-feeds-mcp/">
+  <meta property="og:image" content="https://bethashcroft.github.io/bank-feeds-mcp/preview.png">
+  <meta property="og:image:alt" content="A chart of the bakery’s cash, rising from December to August and falling sharply by November.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23990f3d'/%3E%3Cpath d='M6 22l7-7 5 4 8-9' fill='none' stroke='%23ffe9e1' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="page.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="awning" aria-hidden="true"></div>
+  <header class="wide">
+    <p class="fake"><strong>All of this data is fake.</strong> The bakery, its banks and its customers are made up.</p>
+    <div class="opening">
+      <h1>Hollowmere Bakery’s year in cash</h1>
+      <p>Put together from three banks’ messy statements. Pick a month to see what changed and which payments are behind it.</p>
+    </div>
+  </header>
+
+  <main>
+    <p class="wide" id="message" role="status">Getting the figures…</p>
+    <noscript><p class="wide">This page needs JavaScript to show them.</p></noscript>
+
+    <div id="by-month" hidden>
+      <section class="wide" aria-labelledby="chart-title">
+        <h2 class="small" id="chart-title">Cash at the end of each month</h2>
+        <div class="chart" id="chart">
+          <svg aria-hidden="true"></svg>
+          <div class="months" role="group" aria-label="Choose a month"></div>
+        </div>
+        <p class="key"><span class="flag" aria-hidden="true">1</span> How many things are worth a closer look that month</p>
+        <details>
+          <summary>Show every month as a table</summary>
+          <div class="scroll"><table id="months-table"></table></div>
+        </details>
+      </section>
+
+      <section class="month" aria-labelledby="month-title">
+        <div class="wide">
+          <h2 id="month-title" aria-live="polite"></h2>
+          <dl class="sum" id="month-sum"></dl>
+          <p class="looked-for">Each month is checked for three things: cash falling sharply, a regular customer paying late, and a new large supplier. Finding none doesn’t mean nothing is wrong.</p>
+          <ul class="signals" id="signals"></ul>
+          <div id="month-notes">
+            <h3>What these figures leave out</h3>
+            <ul class="notes"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="wide" aria-labelledby="payments-title">
+        <h2 id="payments-title" tabindex="-1">Payments</h2>
+        <form class="filters" id="filters" role="search">
+          <label class="search">Name <input type="search" id="name" placeholder="Such as oakfield" autocomplete="off"></label>
+          <fieldset>
+            <legend>From</legend>
+            <label><input type="radio" name="scope" value="month" checked> <span id="this-month"></span></label>
+            <label><input type="radio" name="scope" value="year"> Every month</label>
+          </fieldset>
+        </form>
+        <p id="payments-found" role="status"></p>
+        <ul class="notes" id="payments-notes"></ul>
+        <table class="payments">
+          <thead><tr><th scope="col">Date</th><th scope="col">Name</th><th scope="col" class="amount">Amount</th></tr></thead>
+          <tbody id="payments"></tbody>
+        </table>
+        <button type="button" id="show-all" hidden></button>
+      </section>
+    </div>
+
+    <div id="all-months" hidden>
+      <section class="checks" aria-labelledby="checks-title">
+        <div class="wide">
+          <h2 id="checks-title">Every row read is accounted for</h2>
+          <p>Banks’ files are messy. A row is loaded, skipped because it’s already there, or held back with a reason. None disappears without a trace. An exact copy of a file, or one that can’t be read, is logged as a whole file instead.</p>
+          <dl class="sum" id="rows-sum"></dl>
+          <h3>The rows that were held back</h3>
+          <ul class="held-back" id="held-back"></ul>
+          <ul class="notes" id="checks-notes"></ul>
+        </div>
+      </section>
+
+      <section class="wide" aria-labelledby="words-title">
+        <h2 id="words-title">What the words mean</h2>
+        <p>Each term is defined once, and every figure on this page follows it.</p>
+        <details>
+          <summary>Show the definitions</summary>
+          <dl class="words" id="words"></dl>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wide">
+      <h2>You can ask it questions too</h2>
+      <p>The same figures are served to Claude through an MCP server, so you can type “anything worrying this month?” and get an answer. <a href="https://github.com/Bethashcroft/bank-feeds-mcp#readme">See how it works and try it on GitHub</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>
